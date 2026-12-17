@@ -3,13 +3,11 @@
 Mobile-first single page app to buy a product with a credit card through a payment gateway
 (sandbox), with its own API for stock, transactions, customers and deliveries.
 
-> Status: **in progress.** Base project (architecture, product catalogue, CI/CD) is done; the
-> checkout flow is being built feature by feature through pull requests.
-
 | | |
 |---|---|
-| Web app | _pending deploy URL_ |
-| API docs (Swagger) | _pending deploy URL_ `/api/docs` |
+| Web app | https://checkoutstore-front-ph7bj5-cf2bf2-2-24-30-225.sslip.io |
+| API docs (Swagger) | https://checkoutstore-api-roaksg-7d9fff-2-24-30-225.sslip.io/api/docs |
+| Author | [Freddy Vargas](#author) |
 
 ## Stack
 
@@ -247,3 +245,20 @@ This project was built with an AI coding assistant as a pair programmer:
   committing.
 - `AGENTS.md` contains the project rules the assistant must follow (architecture, ROP, ESM imports,
   money in cents, no secrets).
+
+## Author
+
+**Freddy Vargas**: Senior Full Stack Software Engineer & Tech Lead (Node.js/NestJS, Go, React/Next.js, AWS).
+Based in Cartagena de Indias, Colombia, working 100% remote.
+
+- 10+ years designing and evolving transactional platforms, payments and microservices in fintech,
+  banking and e-commerce (Evertec, Bancolombia, Zulu, Merqueo, UBITS).
+- Backend with Node.js / TypeScript (NestJS, Express) and Go; frontend with React, Next.js and Vue.
+- AWS (Lambda, ECS/EKS, SQS/SNS, RDS, S3), PostgreSQL, Docker, Kubernetes, Terraform and CI/CD.
+- Hexagonal / Clean Architecture, TDD, application security (OWASP, OAuth2/JWT) and observability.
+- Technical lead and mentor for semi-senior and junior developers.
+- Open source maintainer under `izi-dev` with more than 153,000 installs
+  (`nova-field-date-picker`, `nova-conditional-field`, `nova-key-value-suggestion-field`).
+- Systems Engineering, Fundación Universitaria Tecnológico Comfenalco.
+
+[LinkedIn](https://www.linkedin.com/in/fvargas29) · [GitHub](https://github.com/izi-dev) · fjvargas0629@gmail.com
