@@ -3,9 +3,10 @@ import type { Product } from './product';
 
 interface ProductCardProps {
   product: Product;
+  onBuy: (productId: string) => void;
 }
 
-export function ProductCard({ product }: ProductCardProps) {
+export function ProductCard({ product, onBuy }: ProductCardProps) {
   const soldOut = product.stock === 0;
 
   return (
@@ -32,6 +33,15 @@ export function ProductCard({ product }: ProductCardProps) {
             {soldOut ? 'Agotado' : `${product.stock} disponibles`}
           </span>
         </div>
+        <button
+          type="button"
+          className="button product-card__buy"
+          disabled={soldOut}
+          aria-label={`Pagar ${product.name} con tarjeta de crédito`}
+          onClick={() => onBuy(product.id)}
+        >
+          Pagar con tarjeta de crédito
+        </button>
       </div>
     </article>
   );

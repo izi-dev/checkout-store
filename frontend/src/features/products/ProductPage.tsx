@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { useAppDispatch, useAppSelector } from '../../app/hooks';
 import { ProductCard } from './ProductCard';
+import { checkoutStarted } from '../checkout/checkoutSlice';
 import { loadProducts } from './productsSlice';
 import './ProductPage.css';
 
@@ -38,7 +39,11 @@ export function ProductPage() {
   return (
     <section className="product-grid" aria-label="Productos">
       {items.map((product) => (
-        <ProductCard key={product.id} product={product} />
+        <ProductCard
+          key={product.id}
+          product={product}
+          onBuy={(id) => dispatch(checkoutStarted(id))}
+        />
       ))}
     </section>
   );

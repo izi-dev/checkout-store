@@ -1,0 +1,114 @@
+.payment-form {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.payment-form__product {
+  display: grid;
+  grid-template-columns: 72px 1fr;
+  grid-template-areas:
+    'image info'
+    'qty qty';
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border-radius: var(--radius);
+  background: var(--color-background);
+}
+
+.payment-form__product img {
+  grid-area: image;
+  border-radius: 8px;
+}
+
+.payment-form__product-info {
+  grid-area: info;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.payment-form__product .quantity {
+  grid-area: qty;
+  justify-self: start;
+}
+
+@media (min-width: 400px) {
+  .payment-form__product {
+    grid-template-columns: 72px 1fr auto;
+    grid-template-areas: 'image info qty';
+  }
+}
+
+.quantity {
+  display: inline-flex;
+  align-items: center;
+  overflow: hidden;
+  border: 1px solid #d1d5db;
+  border-radius: 999px;
+  background: var(--color-surface);
+}
+
+.quantity__button {
+  width: 40px;
+  height: 40px;
+  border: 0;
+  background: transparent;
+  font-size: 1.25rem;
+  cursor: pointer;
+}
+
+.quantity__button:disabled {
+  color: #d1d5db;
+  cursor: not-allowed;
+}
+
+.quantity__value {
+  min-width: 2ch;
+  text-align: center;
+  font-weight: 600;
+}
+
+.payment-form__group {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.payment-form__group legend {
+  margin-bottom: 4px;
+  padding: 0;
+  font-weight: 700;
+}
+
+.payment-form__row {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+
+@media (min-width: 360px) {
+  .payment-form__row {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.payment-form__actions {
+  position: sticky;
+  bottom: calc(-1 * var(--space));
+  display: flex;
+  gap: 12px;
+  margin: 0 calc(-1 * var(--space)) calc(-1 * var(--space));
+  padding: 12px var(--space) calc(12px + env(safe-area-inset-bottom));
+  border-top: 1px solid #e5e7eb;
+  background: var(--color-surface);
+}
+
+.payment-form__actions .button {
+  flex: 1;
+}

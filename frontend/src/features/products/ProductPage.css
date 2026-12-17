@@ -82,3 +82,8 @@
   text-align: center;
   color: var(--color-muted);
 }
+
+.product-card__buy {
+  width: 100%;
+  margin-top: 4px;
+}

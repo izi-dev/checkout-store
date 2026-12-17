@@ -50,3 +50,18 @@ describe('ProductPage', () => {
     expect(list).not.toHaveBeenCalled();
   });
 });
+
+describe('ProductPage buy button', () => {
+  it('starts the checkout and is disabled when sold out', async () => {
+    const { store } = renderWithStore(<ProductPage />, {
+      products: {
+        items: [aProduct(), aProduct({ id: 'p-2', name: 'Parlante', stock: 0 })],
+        status: 'succeeded',
+        error: null,
+      },
+    });
+    expect(screen.getByRole('button', { name: 'Pagar Parlante con tarjeta de crédito' })).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: 'Pagar Audífonos Pulse con tarjeta de crédito' }));
+    expect(store.getState().checkout).toMatchObject({ step: 'details', productId: 'p-1' });
+  });
+});

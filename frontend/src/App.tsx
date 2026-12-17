@@ -1,3 +1,4 @@
+import { CheckoutFlow } from './features/checkout/CheckoutFlow';
 import { ProductPage } from './features/products/ProductPage';
 
 export function App() {
@@ -9,6 +10,7 @@ export function App() {
       <main className="app__main">
         <ProductPage />
       </main>
+      <CheckoutFlow />
     </div>
   );
 }
