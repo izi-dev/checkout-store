@@ -1,4 +1,5 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { useId, useRef, type ReactNode } from 'react';
+import { useDialog } from './useDialog';
 import './Modal.css';
 
 interface ModalProps {
@@ -12,25 +13,7 @@ export function Modal({ title, onClose, children }: ModalProps) {
   const titleId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    // Focus the first form field; fall back to the close button.
-    const panel = panelRef.current;
-    (
-      panel?.querySelector<HTMLElement>('input, select, textarea') ??
-      panel?.querySelector<HTMLElement>('button')
-    )?.focus();
-
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
-    };
-    document.addEventListener('keydown', onKeyDown);
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      document.removeEventListener('keydown', onKeyDown);
-    };
-  }, [onClose]);
+  useDialog(panelRef, onClose);
 
   return (
     <div

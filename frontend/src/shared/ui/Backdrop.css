@@ -1,0 +1,86 @@
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  background: var(--color-primary-dark);
+  color: #fff;
+}
+
+.backdrop__back {
+  width: 100%;
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 0 var(--space) calc(var(--space) * 1.5);
+}
+
+.backdrop__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space);
+  padding: var(--space) 0;
+}
+
+.backdrop__title {
+  margin: 0;
+  font-size: 1.125rem;
+}
+
+.backdrop__close {
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #fff;
+  font-size: 1.75rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.backdrop__close:hover,
+.backdrop__close:focus-visible {
+  background: rgb(255 255 255 / 0.15);
+  outline: none;
+}
+
+.backdrop__front {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 640px;
+  margin: 0 auto;
+  padding: calc(var(--space) * 1.5) var(--space) calc(var(--space) + env(safe-area-inset-bottom));
+  border-radius: 20px 20px 0 0;
+  background: var(--color-surface);
+  color: var(--color-text);
+  animation: backdrop-front-in 240ms ease-out;
+}
+
+@media (min-width: 640px) {
+  .backdrop {
+    justify-content: center;
+  }
+
+  .backdrop__front {
+    flex: 0 0 auto;
+    margin-bottom: calc(var(--space) * 2);
+    border-radius: 20px;
+  }
+}
+
+@keyframes backdrop-front-in {
+  from {
+    transform: translateY(40%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .backdrop__front {
+    animation: none;
+  }
+}

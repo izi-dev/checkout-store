@@ -9,16 +9,20 @@ import {
   type PaymentDetailsPayload,
 } from './checkoutSlice';
 import { PaymentDetailsForm } from './PaymentDetailsForm';
+import { PaymentSummary } from './PaymentSummary';
+import { initialQuoteState, loadQuote, quoteKey, type QuoteState } from './quoteSlice';
+
+const PENDING_QUOTE: QuoteState = { ...initialQuoteState, status: 'loading' };
 
 /** Renders the checkout step the user is on, on top of the product page. */
 export function CheckoutFlow() {
   const dispatch = useAppDispatch();
-  const checkout = useAppSelector((state) => state.checkout);
+  const { step, productId, quantity, delivery, card } = useAppSelector((state) => state.checkout);
   const products = useAppSelector((state) => state.products);
-  const product = products.items.find((item) => item.id === checkout.productId);
+  const quote = useAppSelector((state) => state.quote);
+  const product = products.items.find((item) => item.id === productId);
 
-  const productMissing =
-    products.status === 'succeeded' && checkout.productId !== null && !product;
+  const productMissing = products.status === 'succeeded' && productId !== null && !product;
 
   // A restored checkout may point to a product that no longer exists: start over.
   useEffect(() => {
@@ -26,21 +30,30 @@ export function CheckoutFlow() {
   }, [dispatch, productMissing]);
 
   const cancel = useCallback(() => dispatch(checkoutCancelled()), [dispatch]);
+  const edit = useCallback(() => dispatch(paymentDetailsEditRequested()), [dispatch]);
   const submit = useCallback(
     (details: PaymentDetailsPayload) => dispatch(paymentDetailsSubmitted(details)),
     [dispatch],
   );
+  const requestQuote = useCallback(() => {
+    if (productId) void dispatch(loadQuote({ productId, quantity }));
+  }, [dispatch, productId, quantity]);
+
+  // The API prices the order. Re-quote every time the summary opens: stock or fees may have changed.
+  useEffect(() => {
+    if (step === 'summary') requestQuote();
+  }, [step, requestQuote]);
 
   if (!product) return null;
 
-  if (checkout.step === 'details') {
+  if (step === 'details') {
     return (
       <Modal title="Pago con tarjeta de crédito" onClose={cancel}>
         <PaymentDetailsForm
           product={product}
-          initialQuantity={checkout.quantity}
-          initialDelivery={checkout.delivery}
-          initialCard={checkout.card}
+          initialQuantity={quantity}
+          initialDelivery={delivery}
+          initialCard={card}
           onSubmit={submit}
           onCancel={cancel}
         />
@@ -48,21 +61,20 @@ export function CheckoutFlow() {
     );
   }
 
-  if (checkout.step === 'summary' && checkout.card) {
-    // Placeholder until the payment summary (step 3) lands.
+  if (step === 'summary' && card && delivery) {
+    // Never show a quote that belongs to another product or quantity.
+    const isCurrent = quote.key === quoteKey({ productId: product.id, quantity });
     return (
-      <Modal title="Resumen de pago" onClose={cancel}>
-        <p>
-          {checkout.quantity} × {product.name} · {checkout.card.brand} •••• {checkout.card.last4}
-        </p>
-        <button
-          type="button"
-          className="button button--ghost"
-          onClick={() => dispatch(paymentDetailsEditRequested())}
-        >
-          Editar datos
-        </button>
-      </Modal>
+      <PaymentSummary
+        product={product}
+        quantity={quantity}
+        card={card}
+        delivery={delivery}
+        quote={isCurrent ? quote : PENDING_QUOTE}
+        onEdit={edit}
+        onClose={cancel}
+        onRetry={requestQuote}
+      />
     );
   }
 

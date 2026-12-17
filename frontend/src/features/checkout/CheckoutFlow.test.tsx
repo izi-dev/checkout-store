@@ -1,9 +1,10 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { aCardSummary, aDelivery, aProduct } from '../../../test/fixtures';
+import { aCardSummary, aDelivery, aProduct, aQuote } from '../../../test/fixtures';
 import { renderWithStore } from '../../../test/renderWithStore';
 import { CheckoutFlow } from './CheckoutFlow';
 import { initialCheckoutState, type CheckoutState } from './checkoutSlice';
+import { quoteApi } from './quoteApi';
 
 const loadedProducts = { items: [aProduct()], status: 'succeeded' as const, error: null };
 
@@ -14,6 +15,9 @@ const renderFlow = (checkout: Partial<CheckoutState>, products = loadedProducts)
   });
 
 describe('CheckoutFlow', () => {
+  beforeEach(() => jest.spyOn(quoteApi, 'get').mockResolvedValue(aQuote()));
+  afterEach(() => jest.restoreAllMocks());
+
   it('renders nothing on the product step', () => {
     renderFlow({});
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
@@ -40,13 +44,46 @@ describe('CheckoutFlow', () => {
     await user.click(screen.getByRole('button', { name: 'Continuar' }));
 
     expect(store.getState().checkout).toMatchObject({ step: 'summary', card: aCardSummary() });
-    expect(screen.getByRole('dialog', { name: 'Resumen de pago' })).toHaveTextContent('VISA •••• 4242');
+    const summary = await screen.findByRole('dialog', { name: 'Resumen de pago' });
+    expect(summary).toHaveTextContent('•••• 4242');
+    expect(await screen.findByText(/Pagar \$\s?202\.900/)).toBeInTheDocument();
+    expect(quoteApi.get).toHaveBeenCalledWith('p-1', 1);
   });
 
   it('lets the user edit the details from the summary', async () => {
-    const { store } = renderFlow({ step: 'summary', productId: 'p-1', card: aCardSummary() });
+    const { store } = renderFlow({
+      step: 'summary',
+      productId: 'p-1',
+      card: aCardSummary(),
+      delivery: aDelivery(),
+    });
     await userEvent.click(screen.getByRole('button', { name: 'Editar datos' }));
     expect(store.getState().checkout.step).toBe('details');
+  });
+
+  it('shows a pending quote instead of one for another quantity', () => {
+    jest.spyOn(quoteApi, 'get').mockReturnValue(new Promise(() => {}));
+    renderWithStore(<CheckoutFlow />, {
+      products: loadedProducts,
+      checkout: {
+        ...initialCheckoutState,
+        step: 'summary',
+        productId: 'p-1',
+        quantity: 2,
+        card: aCardSummary(),
+        delivery: aDelivery(),
+      },
+      quote: { data: aQuote(), status: 'succeeded', error: null, key: 'p-1:1' },
+    });
+    expect(screen.getByText('Calculando…')).toBeInTheDocument();
+    expect(quoteApi.get).toHaveBeenCalledWith('p-1', 2);
+  });
+
+  it('retries the quote after an error', async () => {
+    jest.spyOn(quoteApi, 'get').mockRejectedValueOnce(new Error('down')).mockResolvedValueOnce(aQuote());
+    renderFlow({ step: 'summary', productId: 'p-1', card: aCardSummary(), delivery: aDelivery() });
+    await userEvent.click(await screen.findByRole('button', { name: 'Reintentar' }));
+    expect(await screen.findByText(/Pagar \$\s?202\.900/)).toBeInTheDocument();
   });
 
   it('renders nothing on the summary step without card data', () => {
