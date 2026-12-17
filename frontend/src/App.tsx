@@ -1,5 +1,6 @@
 import { CheckoutFlow } from './features/checkout/CheckoutFlow';
 import { ProductPage } from './features/products/ProductPage';
+import { AuthorFooter } from './shared/ui/AuthorFooter';
 
 export function App() {
   return (
@@ -10,6 +11,7 @@ export function App() {
       <main className="app__main">
         <ProductPage />
       </main>
+      <AuthorFooter />
       <CheckoutFlow />
     </div>
   );

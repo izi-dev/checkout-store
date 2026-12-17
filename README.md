@@ -5,7 +5,7 @@ Mobile-first single page app to buy a product with a credit card through a payme
 
 | | |
 |---|---|
-| Web app | https://checkoutstore-front-ph7bj5-cf2bf2-2-24-30-225.sslip.io |
+| Web app | **https://fvargas.dezeo.cloud** (mirror: https://checkoutstore-front-ph7bj5-cf2bf2-2-24-30-225.sslip.io) |
 | API docs (Swagger) | https://checkoutstore-api-roaksg-7d9fff-2-24-30-225.sslip.io/api/docs |
 | Author | [Freddy Vargas](#author) |
 

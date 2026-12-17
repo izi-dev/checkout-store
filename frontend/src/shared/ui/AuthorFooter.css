@@ -1,0 +1,36 @@
+.author-footer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: calc(var(--space) * 1.5) var(--space);
+  border-top: 1px solid #e5e7eb;
+  background: var(--color-surface);
+  color: var(--color-muted);
+  font-size: 0.875rem;
+  text-align: center;
+}
+
+.author-footer p {
+  margin: 0;
+}
+
+.author-footer__name strong {
+  color: var(--color-text);
+}
+
+.author-footer__links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 16px;
+  margin-top: 4px;
+}
+
+.author-footer__links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--color-primary);
+  font-weight: 600;
+}
