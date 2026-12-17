@@ -18,23 +18,23 @@ describe('configuration', () => {
     expect(() => validateEnv({ ...complete, PAYMENT_PRIVATE_KEY: '' })).toThrow('PAYMENT_PRIVATE_KEY');
   });
 
-  it('buildTypeOrmOptions reads SSL and sync flags from the environment', () => {
+  it('buildTypeOrmOptions reads SSL and migration flags from the environment', () => {
     const config = new ConfigService({
       DATABASE_URL: 'postgres://db',
       DB_SSL: 'true',
-      DB_SYNC: 'true',
+      DB_MIGRATIONS_RUN: 'false',
     });
     expect(buildTypeOrmOptions(config)).toMatchObject({
       type: 'postgres',
       url: 'postgres://db',
       ssl: { rejectUnauthorized: false },
-      synchronize: true,
+      migrationsRun: false,
     });
   });
 
-  it('buildTypeOrmOptions defaults to no SSL and no sync', () => {
+  it('buildTypeOrmOptions never synchronizes and runs migrations by default', () => {
     const options = buildTypeOrmOptions(new ConfigService({ DATABASE_URL: 'postgres://db' }));
-    expect(options).toMatchObject({ ssl: false, synchronize: false });
+    expect(options).toMatchObject({ ssl: false, synchronize: false, migrationsRun: true });
   });
 });
 

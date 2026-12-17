@@ -1,6 +1,14 @@
-import { Column, CreateDateColumn, Entity, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
+import {
+  Check,
+  Column,
+  CreateDateColumn,
+  Entity,
+  PrimaryGeneratedColumn,
+  UpdateDateColumn,
+} from 'typeorm';
 
 @Entity({ name: 'products' })
+@Check('CHK_products_stock_non_negative', '"stock" >= 0')
 export class ProductOrmEntity {
   @PrimaryGeneratedColumn('uuid')
   id: string;
@@ -23,9 +31,9 @@ export class ProductOrmEntity {
   @Column({ name: 'image_url', length: 255 })
   imageUrl: string;
 
-  @CreateDateColumn({ name: 'created_at' })
+  @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt: Date;
 
-  @UpdateDateColumn({ name: 'updated_at' })
+  @UpdateDateColumn({ name: 'updated_at', type: 'timestamptz' })
   updatedAt: Date;
 }

@@ -15,6 +15,7 @@ export default {
     '!src/main.ts',
     '!src/**/*.module.ts',
     '!src/**/*.orm-entity.ts',
+    '!src/database/migrations/**',
   ],
   coverageDirectory: 'coverage',
   coverageReporters: ['text', 'text-summary', 'lcov', 'json-summary'],
