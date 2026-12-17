@@ -1,7 +1,8 @@
 import { combineReducers, configureStore } from '@reduxjs/toolkit';
+import { checkoutReducer } from '../features/checkout/checkoutSlice';
 import { productsReducer } from '../features/products/productsSlice';
 
-const rootReducer = combineReducers({ products: productsReducer });
+const rootReducer = combineReducers({ products: productsReducer, checkout: checkoutReducer });
 
 export type RootState = ReturnType<typeof rootReducer>;
 
