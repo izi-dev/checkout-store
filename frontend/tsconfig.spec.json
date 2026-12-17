@@ -1,0 +1,9 @@
+{
+  "extends": "./tsconfig.app.json",
+  "compilerOptions": {
+    "esModuleInterop": true,
+    "types": ["vite/client", "jest", "node"]
+  },
+  "include": ["src", "test"],
+  "exclude": []
+}
