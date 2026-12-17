@@ -1,4 +1,5 @@
 import type { CardSummary } from '../src/features/checkout/checkoutSlice';
+import type { Quote } from '../src/features/checkout/quote';
 import type { DeliveryInfo } from '../src/features/checkout/deliveryValidation';
 import type { Product } from '../src/features/products/product';
 
@@ -37,3 +38,15 @@ export const jsonResponse = (body: unknown, init: ResponseInit = {}): Response =
     statusText: init.statusText ?? 'OK',
     json: async () => body,
   }) as Response;
+
+export const aQuote = (overrides: Partial<Quote> = {}): Quote => ({
+  productId: 'p-1',
+  quantity: 1,
+  currency: 'COP',
+  unitPriceInCents: 18_990_000,
+  productAmountInCents: 18_990_000,
+  baseFeeInCents: 300_000,
+  deliveryFeeInCents: 1_000_000,
+  totalInCents: 20_290_000,
+  ...overrides,
+});
