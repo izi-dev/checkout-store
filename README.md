@@ -34,12 +34,13 @@ backend/src
 │   ├── domain/            result.ts (ROP), domain-error.ts
 │   └── infrastructure/    result-to-http.ts (Result → HTTP status)
 ├── modules/
-│   └── products/
-│       ├── domain/        Product entity + ProductRepository port
-│       ├── application/   use cases → Promise<Result<T, DomainError>>
-│       └── infrastructure/
-│           ├── http/          controller (driving adapter)
-│           └── persistence/   TypeORM repository (driven adapter)
+│   ├── products/
+│   │   ├── domain/        Product entity + ProductRepository port
+│   │   ├── application/   use cases → Promise<Result<T, DomainError>>
+│   │   └── infrastructure/
+│   │       ├── http/          controller (driving adapter)
+│   │       └── persistence/   TypeORM repository (driven adapter)
+│   └── quotes/            calculateQuote (fees) reused by transactions
 ├── database/              idempotent seeder with dummy products
 └── config/                env validation, TypeORM options
 ```
@@ -116,6 +117,7 @@ erDiagram
 | GET | `/api/health` | Health check | ✅ |
 | GET | `/api/products` | List products with stock | ✅ |
 | GET | `/api/products/:id` | Product detail (404 if missing, 400 if not a UUID) | ✅ |
+| GET | `/api/quotes?productId=&quantity=` | Payment summary: product amount + base fee + delivery fee (400 invalid, 404 missing product, 409 not enough stock) | ✅ |
 
 Interactive docs: `/api/docs` (Swagger / OpenAPI).
 
