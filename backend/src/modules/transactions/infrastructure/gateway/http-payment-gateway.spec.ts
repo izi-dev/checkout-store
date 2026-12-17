@@ -117,10 +117,17 @@ describe('HttpPaymentGateway', () => {
 
   it('turns HTTP errors into GATEWAY errors', async () => {
     const { fetchFn, gateway } = setup();
-    fetchFn.mockResolvedValueOnce(response(422, { error: { type: 'INPUT_VALIDATION_ERROR' } }));
+    fetchFn.mockResolvedValueOnce(
+      response(422, {
+        error: { type: 'INPUT_VALIDATION_ERROR', messages: { 'payment_method.token': ['4242 is not valid'] } },
+      }),
+    );
     await expect(gateway.createCardPayment(request)).resolves.toEqual({
       ok: false,
-      error: { kind: 'GATEWAY', message: 'Payment gateway rejected the request (422: INPUT_VALIDATION_ERROR)' },
+      error: {
+        kind: 'GATEWAY',
+        message: 'Payment gateway rejected the request (422: INPUT_VALIDATION_ERROR [payment_method.token])',
+      },
     });
 
     fetchFn.mockResolvedValueOnce(response(401, { error: { reason: 'Invalid key' } }));

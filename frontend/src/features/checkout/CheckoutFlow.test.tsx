@@ -176,8 +176,7 @@ describe('CheckoutFlow', () => {
       customer: { fullName: 'Ana Pérez', email: 'ana@example.com', phone: '3001234567' },
       delivery: { address: 'Calle 10 # 20-30', city: 'Medellín', region: 'Antioquia' },
       cardToken: 'tok_test_4242',
-      acceptanceToken: 'acceptance-token',
-      personalDataToken: 'personal-data-token',
+      termsAccepted: true,
     });
     expect(key).toBe(store.getState().checkout.idempotencyKey);
     expect(screen.queryByRole('button', { name: 'Volver a la tienda' })).not.toBeInTheDocument();

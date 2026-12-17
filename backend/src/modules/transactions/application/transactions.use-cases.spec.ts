@@ -15,8 +15,7 @@ const command = (overrides: Partial<CreateTransactionCommand> = {}): CreateTrans
   customer: { fullName: 'Ana Pérez', email: 'ana@example.com', phone: '3001234567' },
   delivery: { address: 'Calle 10 # 20-30', city: 'Medellín', region: 'Antioquia' },
   cardToken: 'tok_test',
-  acceptanceToken: 'acc',
-  personalDataToken: 'pers',
+  termsAccepted: true,
   ...overrides,
 });
 
@@ -57,6 +56,7 @@ describe('CreateTransactionUseCase', () => {
         amountInCents: 3_300_000,
         currency: 'COP',
         cardToken: 'tok_test',
+        // Fresh tokens from the gateway, never from the client.
         acceptanceToken: 'acc',
         personalDataToken: 'pers',
         shipping: expect.objectContaining({ recipientName: 'Ana Pérez', city: 'Medellín' }),
@@ -84,12 +84,22 @@ describe('CreateTransactionUseCase', () => {
     expect(stockOf()).toBe(5);
   });
 
+  it('stores ERROR without charging when fresh acceptance tokens cannot be fetched', async () => {
+    const { create, gateway, stockOf } = setup();
+    gateway.getClientConfig.mockResolvedValueOnce(gatewayDown());
+    const result = await create.execute(command());
+    expect(result).toMatchObject({ ok: true, value: { status: 'ERROR' } });
+    expect(gateway.createCardPayment).not.toHaveBeenCalled();
+    expect(stockOf()).toBe(5);
+  });
+
   it('returns the original transaction for a repeated idempotency key', async () => {
     const { create, gateway } = setup();
     const first = await create.execute(command({ idempotencyKey: 'key-1' }));
     const second = await create.execute(command({ idempotencyKey: 'key-1' }));
     expect(second).toEqual(first);
     expect(gateway.createCardPayment).toHaveBeenCalledTimes(1);
+    expect(gateway.getClientConfig).toHaveBeenCalledTimes(1);
   });
 
   it('fails without charging when the product is missing, quantity invalid or stock short', async () => {

@@ -1,6 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
+  Equals,
   IsEmail,
   IsInt,
   IsString,
@@ -82,13 +83,10 @@ export class CreateTransactionBody {
   @Length(1, 128)
   cardToken: string;
 
-  @ApiProperty({ description: 'Acceptance token of the end-user policy' })
-  @IsString()
-  @Length(1, 2048)
-  acceptanceToken: string;
-
-  @ApiProperty({ description: 'Acceptance token of the personal data authorization' })
-  @IsString()
-  @Length(1, 2048)
-  personalDataToken: string;
+  @ApiProperty({
+    enum: [true],
+    description: 'The customer accepted the end-user policy and the personal data authorization',
+  })
+  @Equals(true, { message: 'termsAccepted must be true' })
+  termsAccepted: true;
 }

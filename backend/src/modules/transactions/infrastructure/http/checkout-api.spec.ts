@@ -30,8 +30,7 @@ const body = (overrides: Record<string, unknown> = {}) => ({
   customer: { fullName: '  Ana Pérez ', email: 'ANA@Example.com', phone: '3001234567' },
   delivery: { address: 'Calle 10 # 20-30', city: 'Medellín', region: 'Antioquia' },
   cardToken: 'tok_test_123',
-  acceptanceToken: 'acc',
-  personalDataToken: 'pers',
+  termsAccepted: true,
   ...overrides,
 });
 
@@ -75,7 +74,9 @@ describe('Checkout API (transactions, payments, customers, deliveries)', () => {
   describe('GET /api/payments/config', () => {
     it('returns the public tokenization config', async () => {
       const response = await http().get('/api/payments/config').expect(200);
-      expect(response.body).toMatchObject({ publicKey: 'pub_test', acceptanceToken: 'acc' });
+      expect(response.body).toMatchObject({ publicKey: 'pub_test', termsUrl: expect.any(String) });
+      expect(response.body).not.toHaveProperty('acceptanceToken');
+      expect(response.body).not.toHaveProperty('personalDataToken');
     });
 
     it('responds 502 when the gateway is down', async () => {
@@ -112,6 +113,8 @@ describe('Checkout API (transactions, payments, customers, deliveries)', () => {
       ['invalid phone', { customer: { fullName: 'Ana', email: 'a@b.co', phone: '12345' } }],
       ['short address', { delivery: { address: 'x', city: 'Medellín', region: 'Antioquia' } }],
       ['missing token', { cardToken: '' }],
+      ['terms not accepted', { termsAccepted: false }],
+      ['client acceptance tokens', { acceptanceToken: 'reused' }],
       ['raw card number', { cardNumber: '4242424242424242' }],
     ])('400 for %s', async (_case, overrides) => {
       await createTransaction(body(overrides)).expect(400);

@@ -22,8 +22,8 @@ export interface CreateTransactionRequest {
   customer: { fullName: string; email: string; phone: string };
   delivery: { address: string; city: string; region: string };
   cardToken: string;
-  acceptanceToken: string;
-  personalDataToken: string;
+  /** The checkbox in the summary; the API fetches fresh acceptance tokens itself. */
+  termsAccepted: true;
 }
 
 export const isFinal = (status: TransactionStatus): boolean => status !== 'PENDING';

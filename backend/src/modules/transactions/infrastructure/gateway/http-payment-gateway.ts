@@ -131,10 +131,14 @@ export class HttpPaymentGateway implements PaymentGateway {
       });
       const body = (await response.json().catch(() => ({}))) as {
         data?: T;
-        error?: { type?: string; reason?: string };
+        error?: { type?: string; reason?: string; messages?: Record<string, unknown> };
       };
       if (!response.ok || !body.data) {
-        const reason = body.error?.reason ?? body.error?.type ?? 'unexpected response';
+        // Field names only (e.g. "payment_method.token"): never values, which may be sensitive.
+        const fields = Object.keys(body.error?.messages ?? {});
+        const reason =
+          (body.error?.reason ?? body.error?.type ?? 'unexpected response') +
+          (fields.length ? ` [${fields.join(', ')}]` : '');
         // Never log request bodies: they carry tokens and personal data.
         this.logger.warn(`Gateway ${init.method ?? 'GET'} ${path.split('/')[1]} failed: ${response.status} ${reason}`);
         return err(gatewayError(`Payment gateway rejected the request (${response.status}: ${reason})`));

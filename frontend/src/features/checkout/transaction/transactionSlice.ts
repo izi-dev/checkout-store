@@ -39,8 +39,8 @@ export const payOrder = createAsyncThunk<
   void,
   { state: RootState; rejectValue: RequestError }
 >('transaction/pay', async (_, { getState, dispatch, rejectWithValue }) => {
-  const { checkout, paymentConfig } = getState();
-  if (!checkout.productId || !checkout.card || !checkout.delivery || !paymentConfig.data) {
+  const { checkout } = getState();
+  if (!checkout.productId || !checkout.card || !checkout.delivery) {
     return rejectWithValue({ status: null, message: 'Checkout incomplete' });
   }
 
@@ -56,8 +56,8 @@ export const payOrder = createAsyncThunk<
         customer: { fullName: delivery.fullName, email: delivery.email, phone: delivery.phone },
         delivery: { address: delivery.address, city: delivery.city, region: delivery.region },
         cardToken: checkout.card.token,
-        acceptanceToken: paymentConfig.data.acceptanceToken,
-        personalDataToken: paymentConfig.data.personalDataToken,
+        // Only dispatched from the summary once the terms checkbox is ticked.
+        termsAccepted: true,
       },
       idempotencyKey,
     );

@@ -20,8 +20,8 @@ export interface CreateTransactionCommand {
   customer: { fullName: string; email: string; phone: string };
   delivery: { address: string; city: string; region: string };
   cardToken: string;
-  acceptanceToken: string;
-  personalDataToken: string;
+  /** The customer accepted the end-user policy and the personal data authorization. */
+  termsAccepted: true;
 }
 
 /** Human-friendly, unique transaction number shown to the customer. */
@@ -31,7 +31,8 @@ export const newReference = (): string =>
 /**
  * 1. Price the order on the server (never trust amounts from the client).
  * 2. Create the transaction in PENDING, reserving stock.
- * 3. Charge the card through the payment gateway.
+ * 3. Charge the card through the payment gateway, with fresh acceptance tokens
+ *    (the gateway accepts each one only once, so they are never taken from the client).
  * 4. Store the gateway result (final statuses release stock or assign the delivery).
  */
 @Injectable()
@@ -89,16 +90,18 @@ export class CreateTransactionUseCase {
     command: CreateTransactionCommand,
     customer: Customer,
   ): Promise<Result<Transaction, DomainError>> {
-    const payment = await this.gateway.createCardPayment({
-      reference: transaction.reference,
-      amountInCents: transaction.totalInCents,
-      currency: transaction.currency,
-      cardToken: command.cardToken,
-      acceptanceToken: command.acceptanceToken,
-      personalDataToken: command.personalDataToken,
-      customer,
-      shipping: { recipientName: customer.fullName, phone: customer.phone, ...command.delivery },
-    });
+    const payment = await flatMapAsync(await this.gateway.getClientConfig(), (legal) =>
+      this.gateway.createCardPayment({
+        reference: transaction.reference,
+        amountInCents: transaction.totalInCents,
+        currency: transaction.currency,
+        cardToken: command.cardToken,
+        acceptanceToken: legal.acceptanceToken,
+        personalDataToken: legal.personalDataToken,
+        customer,
+        shipping: { recipientName: customer.fullName, phone: customer.phone, ...command.delivery },
+      }),
+    );
 
     // The transaction already exists: a gateway failure is a result to store, not an HTTP error.
     if (!payment.ok) {

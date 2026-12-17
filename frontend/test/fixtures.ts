@@ -57,9 +57,7 @@ export const aQuote = (overrides: Partial<Quote> = {}): Quote => ({
 export const aPaymentConfig = (overrides: Partial<PaymentConfig> = {}): PaymentConfig => ({
   publicKey: 'pub_test_key',
   tokenizationUrl: 'https://gateway.test/v1/tokens/cards',
-  acceptanceToken: 'acceptance-token',
   termsUrl: 'https://gateway.test/terms.pdf',
-  personalDataToken: 'personal-data-token',
   personalDataUrl: 'https://gateway.test/personal-data.pdf',
   ...overrides,
 });
