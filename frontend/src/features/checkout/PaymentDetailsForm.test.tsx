@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { aCardSummary, aDelivery, aProduct } from '../../../test/fixtures';
+import { TokenizationError } from './payment/cardTokenizer';
 import { PaymentDetailsForm } from './PaymentDetailsForm';
 
 const NOW = new Date(2026, 11, 17);
@@ -8,6 +9,7 @@ const NOW = new Date(2026, 11, 17);
 const setup = (props: Partial<React.ComponentProps<typeof PaymentDetailsForm>> = {}) => {
   const onSubmit = jest.fn();
   const onCancel = jest.fn();
+  const tokenize = jest.fn().mockResolvedValue({ token: 'tok_test_4242', brand: 'VISA', last4: '4242' });
   render(
     <PaymentDetailsForm
       product={aProduct({ stock: 3 })}
@@ -16,11 +18,12 @@ const setup = (props: Partial<React.ComponentProps<typeof PaymentDetailsForm>> =
       initialCard={null}
       onSubmit={onSubmit}
       onCancel={onCancel}
+      tokenize={tokenize}
       now={NOW}
       {...props}
     />,
   );
-  return { onSubmit, onCancel, user: userEvent.setup() };
+  return { onSubmit, onCancel, tokenize, user: userEvent.setup() };
 };
 
 const fillCard = async (user: ReturnType<typeof userEvent.setup>, number = '4242424242424242') => {
@@ -79,8 +82,8 @@ describe('PaymentDetailsForm', () => {
     expect(screen.getByLabelText('Número de tarjeta')).toHaveFocus();
   });
 
-  it('submits quantity, normalized delivery and only a card summary', async () => {
-    const { user, onSubmit } = setup();
+  it('tokenizes the card and submits quantity, normalized delivery and only a card summary', async () => {
+    const { user, onSubmit, tokenize } = setup();
     await user.click(screen.getByRole('button', { name: 'Aumentar cantidad' }));
     await fillCard(user);
     await fillDelivery(user);
@@ -92,6 +95,41 @@ describe('PaymentDetailsForm', () => {
       card: aCardSummary(),
     });
     expect(JSON.stringify(onSubmit.mock.calls[0][0])).not.toContain('4242424242424242');
+    expect(tokenize).toHaveBeenCalledWith(
+      { number: '4242 4242 4242 4242', holderName: 'Ana Pérez', expiry: '12/28', cvc: '123' },
+      'VISA',
+    );
+  });
+
+  it('shows the tokenization error and lets the user retry', async () => {
+    const { user, onSubmit, tokenize } = setup();
+    tokenize.mockRejectedValueOnce(new TokenizationError('La pasarela rechazó la tarjeta.'));
+    await fillCard(user);
+    await fillDelivery(user);
+    await user.click(screen.getByRole('button', { name: 'Continuar' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('La pasarela rechazó la tarjeta.');
+    expect(onSubmit).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: 'Continuar' }));
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+  });
+
+  it('falls back to a generic message for unexpected tokenization failures', async () => {
+    const { user, tokenize } = setup();
+    tokenize.mockRejectedValueOnce('boom');
+    await fillCard(user);
+    await fillDelivery(user);
+    await user.click(screen.getByRole('button', { name: 'Continuar' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('No pudimos validar la tarjeta');
+  });
+
+  it('reuses the saved card token without asking for the card again', async () => {
+    const { user, onSubmit, tokenize } = setup({ initialDelivery: aDelivery(), initialCard: aCardSummary() });
+    expect(screen.getByText('•••• 4242')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Número de tarjeta')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Continuar' }));
+    expect(tokenize).not.toHaveBeenCalled();
+    expect(onSubmit).toHaveBeenCalledWith({ quantity: 1, delivery: aDelivery(), card: aCardSummary() });
   });
 
   it('limits quantity between 1 and the available stock', async () => {
@@ -113,6 +151,7 @@ describe('PaymentDetailsForm', () => {
       initialDelivery: aDelivery(),
       initialCard: aCardSummary(),
     });
+    await user.click(screen.getByRole('button', { name: 'Usar otra tarjeta' }));
     expect(screen.getByLabelText('Nombre completo')).toHaveValue('Ana Pérez');
     expect(screen.getByLabelText('Nombre en la tarjeta')).toHaveValue('Ana Pérez');
     expect(screen.getByLabelText('Número de tarjeta')).toHaveValue('');

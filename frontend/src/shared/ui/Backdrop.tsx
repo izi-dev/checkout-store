@@ -4,7 +4,8 @@ import './Backdrop.css';
 
 interface BackdropProps {
   title: string;
-  onClose: () => void;
+  /** Without it the dialog cannot be dismissed (e.g. while a payment is processing). */
+  onClose?: () => void;
   /** Back layer: context the user can revisit (e.g. payment and delivery details). */
   back: ReactNode;
   /** Front layer: the main content and its primary action. */
@@ -12,10 +13,12 @@ interface BackdropProps {
 }
 
 /** Material "backdrop" pattern: a back layer with context and a front layer sliding over it. */
+const noop = () => {};
+
 export function Backdrop({ title, onClose, back, front }: BackdropProps) {
   const titleId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
-  useDialog(panelRef, onClose);
+  useDialog(panelRef, onClose ?? noop);
 
   return (
     <div ref={panelRef} className="backdrop" role="dialog" aria-modal="true" aria-labelledby={titleId}>
@@ -24,9 +27,11 @@ export function Backdrop({ title, onClose, back, front }: BackdropProps) {
           <h2 id={titleId} className="backdrop__title">
             {title}
           </h2>
-          <button type="button" className="backdrop__close" aria-label="Cerrar" onClick={onClose}>
-            ×
-          </button>
+          {onClose && (
+            <button type="button" className="backdrop__close" aria-label="Cerrar" onClick={onClose}>
+              ×
+            </button>
+          )}
         </header>
         <div className="backdrop__back-content">{back}</div>
       </section>

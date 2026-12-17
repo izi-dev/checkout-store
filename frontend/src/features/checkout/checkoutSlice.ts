@@ -8,10 +8,11 @@ export type CheckoutStep = 'product' | 'details' | 'summary' | 'status';
 export const CHECKOUT_STEPS: readonly CheckoutStep[] = ['product', 'details', 'summary', 'status'];
 
 /**
- * What we keep about the card: enough to show "VISA •••• 4242".
+ * What we keep about the card: the gateway token and enough to show "VISA •••• 4242".
  * The full number and CVC never enter the store (nor localStorage).
  */
 export interface CardSummary {
+  token: string;
   brand: CardBrand;
   last4: string;
   holderName: string;
@@ -23,6 +24,9 @@ export interface CheckoutState {
   quantity: number;
   delivery: DeliveryInfo | null;
   card: CardSummary | null;
+  /** Generated before paying and kept until the checkout ends: retries never charge twice. */
+  idempotencyKey: string | null;
+  transactionId: string | null;
 }
 
 export const initialCheckoutState: CheckoutState = {
@@ -31,6 +35,8 @@ export const initialCheckoutState: CheckoutState = {
   quantity: 1,
   delivery: null,
   card: null,
+  idempotencyKey: null,
+  transactionId: null,
 };
 
 export interface PaymentDetailsPayload {
@@ -58,7 +64,15 @@ const checkoutSlice = createSlice({
       state.quantity = action.payload.quantity;
       state.delivery = action.payload.delivery;
       state.card = action.payload.card;
+      state.idempotencyKey = null;
       state.step = 'summary';
+    },
+    paymentStarted(state, action: PayloadAction<string>) {
+      state.idempotencyKey ??= action.payload;
+    },
+    paymentSubmitted(state, action: PayloadAction<string>) {
+      state.transactionId = action.payload;
+      state.step = 'status';
     },
     paymentDetailsEditRequested(state) {
       state.step = 'details';
@@ -74,6 +88,8 @@ export const {
   checkoutCancelled,
   paymentDetailsSubmitted,
   paymentDetailsEditRequested,
+  paymentStarted,
+  paymentSubmitted,
   checkoutReset,
 } = checkoutSlice.actions;
 

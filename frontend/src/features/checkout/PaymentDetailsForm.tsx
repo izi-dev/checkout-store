@@ -9,6 +9,7 @@ import {
   formatExpiry,
   onlyDigits,
   validateCard,
+  type CardBrand,
   type CardForm,
 } from './cardValidation';
 import type { CardSummary, PaymentDetailsPayload } from './checkoutSlice';
@@ -18,6 +19,7 @@ import {
   validateDelivery,
   type DeliveryInfo,
 } from './deliveryValidation';
+import type { CardToken } from './payment/cardTokenizer';
 import './PaymentDetailsForm.css';
 
 interface PaymentDetailsFormProps {
@@ -27,6 +29,8 @@ interface PaymentDetailsFormProps {
   initialCard: CardSummary | null;
   onSubmit: (details: PaymentDetailsPayload) => void;
   onCancel: () => void;
+  /** Exchanges the card for a gateway token (the card never reaches our API). */
+  tokenize: (card: CardForm, brand: CardBrand) => Promise<CardToken>;
   now?: Date;
 }
 
@@ -39,6 +43,7 @@ export function PaymentDetailsForm({
   initialCard,
   onSubmit,
   onCancel,
+  tokenize,
   now,
 }: PaymentDetailsFormProps) {
   const formRef = useRef<HTMLFormElement>(null);
@@ -53,8 +58,11 @@ export function PaymentDetailsForm({
   const [delivery, setDelivery] = useState<DeliveryInfo>(initialDelivery ?? emptyDelivery);
   const [touched, setTouched] = useState<ReadonlySet<FieldName>>(new Set());
   const [submitted, setSubmitted] = useState(false);
+  const [useSavedCard, setUseSavedCard] = useState(Boolean(initialCard?.token));
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
-  const cardErrors = validateCard(card, now);
+  const cardErrors = useSavedCard ? {} : validateCard(card, now);
   const deliveryErrors = validateDelivery(delivery);
   const brand = detectBrand(card.number);
 
@@ -73,17 +81,33 @@ export function PaymentDetailsForm({
   const updateDelivery = (name: keyof DeliveryInfo) => (event: ChangeEvent<HTMLInputElement>) =>
     setDelivery((prev) => ({ ...prev, [name]: event.target.value }));
 
-  const handleSubmit = (event: FormEvent) => {
+  const resolveCard = async (): Promise<CardSummary> => {
+    if (useSavedCard && initialCard) return initialCard;
+    const token = await tokenize(card, brand!);
+    return { ...token, holderName: card.holderName.trim() };
+  };
+
+  const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
+    if (submitting) return;
     setSubmitted(true);
-    if (hasErrors(cardErrors) || hasErrors(deliveryErrors) || !brand) {
+    setSubmitError(null);
+    if (hasErrors(cardErrors) || hasErrors(deliveryErrors) || (!useSavedCard && !brand)) {
       // Wait for the error state to render, then focus the first invalid field.
       queueMicrotask(() =>
         formRef.current?.querySelector<HTMLInputElement>('[aria-invalid="true"]')?.focus(),
       );
       return;
     }
-    const digits = onlyDigits(card.number);
+    let cardSummary: CardSummary;
+    setSubmitting(true);
+    try {
+      cardSummary = await resolveCard();
+    } catch (error) {
+      setSubmitError(error instanceof Error ? error.message : 'No pudimos validar la tarjeta');
+      setSubmitting(false);
+      return;
+    }
     onSubmit({
       quantity,
       delivery: {
@@ -94,7 +118,7 @@ export function PaymentDetailsForm({
         city: delivery.city.trim(),
         region: delivery.region.trim(),
       },
-      card: { brand, last4: digits.slice(-4), holderName: card.holderName.trim() },
+      card: cardSummary,
     });
   };
 
@@ -133,49 +157,64 @@ export function PaymentDetailsForm({
 
       <fieldset className="payment-form__group">
         <legend>Tarjeta de crédito</legend>
-        <Field
-          label="Número de tarjeta"
-          inputMode="numeric"
-          autoComplete="cc-number"
-          placeholder="4242 4242 4242 4242"
-          value={card.number}
-          onChange={updateCard('number', formatCardNumber)}
-          onBlur={touch('number')}
-          error={errorFor('number')}
-          adornment={<CardBrandLogo brand={brand} />}
-        />
-        <Field
-          label="Nombre en la tarjeta"
-          autoComplete="cc-name"
-          value={card.holderName}
-          onChange={updateCard('holderName')}
-          onBlur={touch('holderName')}
-          error={errorFor('holderName')}
-        />
-        <div className="payment-form__row">
+        {useSavedCard && initialCard ? (
+          <div className="saved-card">
+            <CardBrandLogo brand={initialCard.brand} />
+            <span className="saved-card__text">
+              <strong>•••• {initialCard.last4}</strong>
+              <span>{initialCard.holderName}</span>
+            </span>
+            <button type="button" className="button button--ghost" onClick={() => setUseSavedCard(false)}>
+              Usar otra tarjeta
+            </button>
+          </div>
+        ) : (
+          <>
           <Field
-            label="Vence (MM/AA)"
+            label="Número de tarjeta"
             inputMode="numeric"
-            autoComplete="cc-exp"
-            placeholder="12/28"
-            value={card.expiry}
-            onChange={updateCard('expiry', formatExpiry)}
-            onBlur={touch('expiry')}
-            error={errorFor('expiry')}
+            autoComplete="cc-number"
+            placeholder="4242 4242 4242 4242"
+            value={card.number}
+            onChange={updateCard('number', formatCardNumber)}
+            onBlur={touch('number')}
+            error={errorFor('number')}
+            adornment={<CardBrandLogo brand={brand} />}
           />
           <Field
-            label="CVC"
-            inputMode="numeric"
-            autoComplete="cc-csc"
-            type="password"
-            maxLength={3}
-            placeholder="123"
-            value={card.cvc}
-            onChange={updateCard('cvc', (v) => onlyDigits(v).slice(0, 3))}
-            onBlur={touch('cvc')}
-            error={errorFor('cvc')}
+            label="Nombre en la tarjeta"
+            autoComplete="cc-name"
+            value={card.holderName}
+            onChange={updateCard('holderName')}
+            onBlur={touch('holderName')}
+            error={errorFor('holderName')}
           />
-        </div>
+          <div className="payment-form__row">
+            <Field
+              label="Vence (MM/AA)"
+              inputMode="numeric"
+              autoComplete="cc-exp"
+              placeholder="12/28"
+              value={card.expiry}
+              onChange={updateCard('expiry', formatExpiry)}
+              onBlur={touch('expiry')}
+              error={errorFor('expiry')}
+            />
+            <Field
+              label="CVC"
+              inputMode="numeric"
+              autoComplete="cc-csc"
+              type="password"
+              maxLength={3}
+              placeholder="123"
+              value={card.cvc}
+              onChange={updateCard('cvc', (v) => onlyDigits(v).slice(0, 3))}
+              onBlur={touch('cvc')}
+              error={errorFor('cvc')}
+            />
+          </div>
+          </>
+        )}
       </fieldset>
 
       <fieldset className="payment-form__group">
@@ -237,12 +276,18 @@ export function PaymentDetailsForm({
         </div>
       </fieldset>
 
+      {submitError && (
+        <p className="payment-form__error" role="alert">
+          {submitError}
+        </p>
+      )}
+
       <div className="payment-form__actions">
         <button type="button" className="button button--ghost" onClick={onCancel}>
           Cancelar
         </button>
-        <button type="submit" className="button">
-          Continuar
+        <button type="submit" className="button" disabled={submitting}>
+          {submitting ? 'Validando…' : 'Continuar'}
         </button>
       </div>
     </form>

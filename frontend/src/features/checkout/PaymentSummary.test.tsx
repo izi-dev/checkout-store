@@ -1,6 +1,6 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { aCardSummary, aDelivery, aProduct, aQuote } from '../../../test/fixtures';
+import { aCardSummary, aDelivery, aPaymentConfig, aProduct, aQuote } from '../../../test/fixtures';
 import { PaymentSummary } from './PaymentSummary';
 import { initialQuoteState, type QuoteState } from './quoteSlice';
 
@@ -15,6 +15,9 @@ const setup = (props: Partial<React.ComponentProps<typeof PaymentSummary>> = {})
       card={aCardSummary({ brand: 'MASTERCARD', last4: '4444' })}
       delivery={aDelivery()}
       quote={loaded}
+      terms={aPaymentConfig()}
+      paying={false}
+      payError={null}
       {...handlers}
       {...props}
     />,
@@ -41,10 +44,36 @@ describe('PaymentSummary', () => {
     expect(amountOf('Total')).toHaveTextContent('202.900');
   });
 
-  it('pays the quoted total', async () => {
+  it('pays the quoted total once the terms are accepted', async () => {
     const { onPay } = setup();
-    await userEvent.click(screen.getByRole('button', { name: /Pagar \$\s?202\.900/ }));
+    const pay = screen.getByRole('button', { name: /Pagar \$\s?202\.900/ });
+    expect(pay).toBeDisabled();
+    expect(screen.getByRole('link', { name: 'reglamento de usuarios' })).toHaveAttribute(
+      'href',
+      'https://gateway.test/terms.pdf',
+    );
+    expect(screen.getByRole('link', { name: /tratamiento de mis datos/ })).toHaveAttribute(
+      'rel',
+      'noopener noreferrer',
+    );
+    await userEvent.click(screen.getByRole('checkbox'));
+    await userEvent.click(pay);
     expect(onPay).toHaveBeenCalled();
+  });
+
+  it('cannot be closed or paid twice while the payment is processing', () => {
+    setup({ paying: true });
+    expect(screen.getByRole('button', { name: 'Procesando pago…' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Cerrar' })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    [409, 'Ya no hay suficientes unidades'],
+    [400, 'Revisa tus datos de entrega'],
+    [null, 'no se te cobrará dos veces'],
+  ])('explains a %s payment error', (status, text) => {
+    setup({ payError: { status, message: 'x' } });
+    expect(screen.getByRole('alert')).toHaveTextContent(text);
   });
 
   it('disables paying while the quote loads or when payment is not available', () => {
@@ -53,8 +82,9 @@ describe('PaymentSummary', () => {
     expect(screen.getByRole('button', { name: 'Pagar' })).toBeDisabled();
   });
 
-  it('disables paying without a pay handler', () => {
-    setup({ onPay: undefined });
+  it('disables the terms until the payment config loads', () => {
+    setup({ terms: null });
+    expect(screen.getByRole('checkbox')).toBeDisabled();
     expect(screen.getByRole('button', { name: /Pagar/ })).toBeDisabled();
   });
 

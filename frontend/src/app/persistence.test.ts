@@ -17,6 +17,8 @@ describe('checkout persistence', () => {
     ['invalid JSON', '{oops'],
     ['unknown step', JSON.stringify({ ...initialCheckoutState, step: 'hacked' })],
     ['not an object', JSON.stringify('summary')],
+    ['a v1 checkout without payment fields', JSON.stringify({ step: 'summary', quantity: 1, productId: 'p-1' })],
+    ['a card without token', JSON.stringify({ ...initialCheckoutState, card: { brand: 'VISA', last4: '4242' } })],
   ])('ignores %s', (_case, raw) => {
     if (raw !== null) localStorage.setItem(STORAGE_KEY, raw);
     expect(loadCheckoutState()).toBeUndefined();

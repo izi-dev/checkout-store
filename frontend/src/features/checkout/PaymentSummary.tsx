@@ -1,10 +1,13 @@
+import { useState } from 'react';
 import { formatMoney } from '../../shared/utils/money';
 import { Backdrop } from '../../shared/ui/Backdrop';
 import type { Product } from '../products/product';
 import { CardBrandLogo } from './CardBrandLogo';
 import type { CardSummary } from './checkoutSlice';
 import type { DeliveryInfo } from './deliveryValidation';
+import type { PaymentConfig } from './payment/paymentConfig';
 import type { QuoteState } from './quoteSlice';
+import type { RequestError } from './transaction/transactionSlice';
 import './PaymentSummary.css';
 
 interface PaymentSummaryProps {
@@ -16,9 +19,18 @@ interface PaymentSummaryProps {
   onEdit: () => void;
   onClose: () => void;
   onRetry: () => void;
-  /** Not available until the payment step is wired. */
-  onPay?: () => void;
+  onPay: () => void;
+  /** Legal documents the customer must accept; null while loading. */
+  terms: Pick<PaymentConfig, 'termsUrl' | 'personalDataUrl'> | null;
+  paying: boolean;
+  payError: RequestError | null;
 }
+
+const payErrorMessage = ({ status }: RequestError): string => {
+  if (status === 409) return 'Ya no hay suficientes unidades. Ajusta la cantidad.';
+  if (status === 400) return 'Revisa tus datos de entrega e intenta de nuevo.';
+  return 'No pudimos procesar el pago. Intenta de nuevo: no se te cobrará dos veces.';
+};
 
 const quoteErrorMessage = (status: number | null): string => {
   if (status === 409) return 'Ya no hay suficientes unidades. Ajusta la cantidad.';
@@ -36,7 +48,11 @@ export function PaymentSummary({
   onClose,
   onRetry,
   onPay,
+  terms,
+  paying,
+  payError,
 }: PaymentSummaryProps) {
+  const [accepted, setAccepted] = useState(false);
   const { data, status, error } = quote;
   const money = (cents: number) => formatMoney(cents, product.currency);
 
@@ -108,16 +124,42 @@ export function PaymentSummary({
         </dl>
       )}
 
+      <label className="summary__terms">
+        <input
+          type="checkbox"
+          checked={accepted}
+          disabled={!terms}
+          onChange={(event) => setAccepted(event.target.checked)}
+        />
+        <span>
+          Acepto el{' '}
+          <a href={terms?.termsUrl} target="_blank" rel="noopener noreferrer">
+            reglamento de usuarios
+          </a>{' '}
+          y autorizo el{' '}
+          <a href={terms?.personalDataUrl} target="_blank" rel="noopener noreferrer">
+            tratamiento de mis datos personales
+          </a>
+          .
+        </span>
+      </label>
+
+      {payError && (
+        <p className="summary__pay-error" role="alert">
+          {payErrorMessage(payError)}
+        </p>
+      )}
+
       <button
         type="button"
         className="button summary__pay"
-        disabled={!data || !onPay}
+        disabled={!data || !accepted || !terms || paying}
         onClick={onPay}
       >
-        {data ? `Pagar ${money(data.totalInCents)}` : 'Pagar'}
+        {paying ? 'Procesando pago…' : data ? `Pagar ${money(data.totalInCents)}` : 'Pagar'}
       </button>
     </div>
   );
 
-  return <Backdrop title="Resumen de pago" onClose={onClose} back={back} front={front} />;
+  return <Backdrop title="Resumen de pago" onClose={paying ? undefined : onClose} back={back} front={front} />;
 }

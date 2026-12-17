@@ -1,5 +1,5 @@
 import { jsonResponse } from '../../../test/fixtures';
-import { getJson, HttpError } from './httpClient';
+import { getJson, HttpError, postJson } from './httpClient';
 
 describe('getJson', () => {
   const fetchMock = jest.fn();
@@ -41,5 +41,15 @@ describe('getJson', () => {
       },
     });
     await expect(getJson('/x')).rejects.toThrow('Bad Gateway');
+  });
+
+  it('posts JSON with extra headers', async () => {
+    fetchMock.mockResolvedValue(jsonResponse({ id: 't-1' }, { status: 201 }));
+    await expect(postJson('/transactions', { a: 1 }, { 'Idempotency-Key': 'k' })).resolves.toEqual({ id: 't-1' });
+    expect(fetchMock).toHaveBeenCalledWith('http://api.test/api/transactions', {
+      method: 'POST',
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'Idempotency-Key': 'k' },
+      body: '{"a":1}',
+    });
   });
 });

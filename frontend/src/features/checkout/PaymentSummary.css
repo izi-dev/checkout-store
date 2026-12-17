@@ -109,5 +109,31 @@
 
 .summary__pay {
   width: 100%;
+}
+
+.summary__terms {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
   margin-top: auto;
+  font-size: 0.875rem;
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.summary__terms input {
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--color-primary);
+}
+
+.summary__terms a {
+  color: var(--color-primary);
+}
+
+.summary__pay-error {
+  margin: 0;
+  color: var(--color-danger);
 }

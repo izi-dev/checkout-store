@@ -20,13 +20,22 @@ const readErrorMessage = async (response: Response): Promise<string> => {
   }
 };
 
-export const getJson = async <T>(path: string, init?: RequestInit): Promise<T> => {
+const requestJson = async <T>(path: string, init: RequestInit = {}): Promise<T> => {
   const response = await fetch(`${env.apiUrl}/api${path}`, {
     ...init,
-    headers: { Accept: 'application/json', ...init?.headers },
+    headers: { Accept: 'application/json', ...init.headers },
   });
   if (!response.ok) {
     throw new HttpError(response.status, await readErrorMessage(response));
   }
   return (await response.json()) as T;
 };
+
+export const getJson = <T>(path: string, init?: RequestInit): Promise<T> => requestJson<T>(path, init);
+
+export const postJson = <T>(path: string, body: unknown, headers: Record<string, string> = {}): Promise<T> =>
+  requestJson<T>(path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...headers },
+    body: JSON.stringify(body),
+  });

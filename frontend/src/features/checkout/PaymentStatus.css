@@ -1,0 +1,69 @@
+.payment-status {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 0 var(--space);
+  text-align: center;
+}
+
+.payment-status__icon {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.15);
+  font-size: 2.25rem;
+  font-weight: 700;
+}
+
+.payment-status--success .payment-status__icon {
+  background: #34d399;
+  color: var(--color-primary-dark);
+}
+
+.payment-status--error .payment-status__icon {
+  background: #fca5a5;
+  color: #7f1d1d;
+}
+
+.payment-status--pending .payment-status__icon {
+  animation: payment-status-pulse 1.2s ease-in-out infinite;
+}
+
+.payment-status__title {
+  margin: 0;
+  font-size: 1.375rem;
+  font-weight: 700;
+}
+
+.payment-status__hint {
+  margin: 0;
+  opacity: 0.85;
+}
+
+.payment-status__reference {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.875rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+
+.payment-status__delivery {
+  margin: 0;
+  color: var(--color-muted);
+}
+
+@keyframes payment-status-pulse {
+  50% {
+    opacity: 0.4;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .payment-status--pending .payment-status__icon {
+    animation: none;
+  }
+}

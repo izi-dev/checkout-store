@@ -112,3 +112,33 @@
 .payment-form__actions .button {
   flex: 1;
 }
+
+.saved-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid #d1d5db;
+  border-radius: 10px;
+}
+
+.saved-card__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.saved-card__text span {
+  color: var(--color-muted);
+  font-size: 0.875rem;
+}
+
+.payment-form__error {
+  margin: 0;
+  padding: 12px;
+  border-radius: 10px;
+  background: #fee2e2;
+  color: var(--color-danger);
+}

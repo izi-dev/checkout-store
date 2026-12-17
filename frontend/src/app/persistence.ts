@@ -4,7 +4,7 @@ import {
 } from '../features/checkout/checkoutSlice';
 import type { AppStore } from './store';
 
-export const STORAGE_KEY = 'checkout-store/checkout/v1';
+export const STORAGE_KEY = 'checkout-store/checkout/v2';
 
 const isCheckoutState = (value: unknown): value is CheckoutState => {
   if (typeof value !== 'object' || value === null) return false;
@@ -12,7 +12,10 @@ const isCheckoutState = (value: unknown): value is CheckoutState => {
   return (
     CHECKOUT_STEPS.includes(state.step as CheckoutState['step']) &&
     typeof state.quantity === 'number' &&
-    'productId' in state
+    'productId' in state &&
+    'idempotencyKey' in state &&
+    'transactionId' in state &&
+    (state.card == null || typeof state.card.token === 'string')
   );
 };
 
@@ -30,7 +33,7 @@ export const loadCheckoutState = (storage: Storage = window.localStorage): Check
 
 /**
  * Saves the checkout slice on every change. The slice never holds the card
- * number or CVC, so nothing sensitive reaches localStorage.
+ * number or CVC (only the gateway token), so they never reach localStorage.
  */
 export const persistCheckout = (store: AppStore, storage: Storage = window.localStorage) => {
   let last = store.getState().checkout;
