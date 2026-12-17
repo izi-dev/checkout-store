@@ -38,13 +38,13 @@
   font-size: 1.25rem;
 }
 
-.button--on-dark {
+.button.button--on-dark {
   align-self: flex-start;
   border: 1px solid rgb(255 255 255 / 0.6);
   background: transparent;
 }
 
-.button--on-dark:hover {
+.button.button--on-dark:hover {
   background: rgb(255 255 255 / 0.12);
 }
 
