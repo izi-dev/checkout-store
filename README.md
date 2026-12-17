@@ -24,6 +24,26 @@ Mobile-first single page app to buy a product with a credit card through a payme
 
 `1. Product page → 2. Card / delivery info → 3. Summary → 4. Final status → 5. Product page`
 
+1. **Product page**: products with price and stock (`GET /api/products`).
+2. **Card and delivery** (modal): VISA / MasterCard detection, Luhn and expiry validation. The card
+   is tokenized **from the browser** straight to the payment gateway with the public key; only the
+   token, brand and last 4 digits are kept.
+3. **Summary** (backdrop): the API prices the order (`GET /api/quotes`): product amount + base fee +
+   delivery fee. The customer accepts the gateway's end-user policy and personal data authorization.
+4. **Payment**: `POST /api/transactions` (with an `Idempotency-Key`)
+   1. prices the order again on the server (client amounts are never accepted),
+   2. creates the transaction in **PENDING** and reserves stock atomically,
+   3. charges the card through the gateway (with fresh, single-use acceptance tokens),
+   4. stores the result. The web polls `GET /api/transactions/:id`, which syncs PENDING
+      transactions with the gateway, until the status is final.
+5. **Final status → product page**: if APPROVED the stock stays taken and the delivery moves to
+   `PREPARING`; DECLINED / ERROR / VOIDED release the stock and cancel the delivery. "Volver a la
+   tienda" reloads the products with the updated stock.
+
+The checkout progress (step, quantity, delivery data, card token and last 4, idempotency key,
+transaction id) is persisted in `localStorage`, so a refresh resumes where the customer was,
+including polling a payment in progress.
+
 ## Architecture
 
 ### Backend: hexagonal (ports & adapters) + Railway Oriented Programming
@@ -40,14 +60,25 @@ backend/src
 │   │   └── infrastructure/
 │   │       ├── http/          controller (driving adapter)
 │   │       └── persistence/   TypeORM repository (driven adapter)
-│   └── quotes/            calculateQuote (fees) reused by transactions
-├── database/              idempotent seeder with dummy products
-└── config/                env validation, TypeORM options
+│   ├── quotes/            calculateQuote (fees) reused by transactions
+│   ├── transactions/      create/get transaction, payment config
+│   │   ├── domain/        Transaction + TransactionRepository and PaymentGateway ports
+│   │   └── infrastructure/
+│   │       ├── gateway/       HTTP payment gateway adapter (integrity signature, timeouts)
+│   │       ├── http/          controllers + DTOs
+│   │       └── persistence/   SQL transactions: stock reservation / release
+│   ├── customers/         customer upsert by email, masked read endpoint
+│   └── deliveries/        delivery status machine (PREPARING → SHIPPED → DELIVERED)
+├── database/              migrations + idempotent seeder with dummy products
+└── config/                env validation, TypeORM, fees and gateway options
 ```
 
 - Controllers only translate HTTP ⇄ use cases; there is no business logic in them.
 - Use cases depend on ports (interfaces), never on TypeORM or HTTP clients, so they are tested
   with in-memory adapters.
+- Stock is reserved with a single conditional `UPDATE … SET stock = stock - :q WHERE stock >= :q`
+  inside the same SQL transaction that creates the payment, so concurrent orders can never
+  oversell; finalizing is also conditional (`WHERE status = 'PENDING'`) so it happens exactly once.
 - Business errors travel on the failure track (`err(...)`) instead of exceptions; the HTTP edge maps
   `NOT_FOUND → 404`, `VALIDATION → 400`, `CONFLICT → 409`, `GATEWAY → 502`.
 
@@ -57,13 +88,13 @@ backend/src
 frontend/src
 ├── app/                 store (Redux Toolkit) and typed hooks
 ├── features/products/   slice, API adapter, ProductPage, ProductCard
-├── shared/              http client, money formatting
+├── features/checkout/   checkout, quote, payment config and transaction slices;
+│                        form, summary and status screens; card tokenizer; polling hook
+├── shared/              http client, UI (Modal, Backdrop), money formatting
 └── config/env.ts        the only file that reads import.meta.env
 ```
 
 ## Data model
-
-Planned model (✅ = implemented):
 
 ```mermaid
 erDiagram
@@ -75,40 +106,51 @@ erDiagram
     uuid id PK
     string name
     text description
-    int price_in_cents
+    bigint price_in_cents
     string currency
-    int stock
+    int stock "CHECK >= 0"
     string image_url
   }
   CUSTOMER {
     uuid id PK
     string full_name
-    string email
+    string email UK
     string phone
   }
   TRANSACTION {
     uuid id PK
-    string reference UK
+    string reference UK "shown to the customer"
+    string idempotency_key UK
     uuid product_id FK
     uuid customer_id FK
-    int quantity
-    int amount_in_cents
-    int base_fee_in_cents
-    int delivery_fee_in_cents
-    string status "PENDING | APPROVED | DECLINED | ERROR"
+    int quantity "CHECK > 0"
+    string currency
+    bigint product_amount_in_cents
+    bigint base_fee_in_cents
+    bigint delivery_fee_in_cents
+    bigint total_in_cents
+    string status "PENDING | APPROVED | DECLINED | VOIDED | ERROR"
+    string status_message
     string gateway_transaction_id
+    timestamptz created_at
   }
   DELIVERY {
     uuid id PK
-    uuid transaction_id FK
+    uuid transaction_id FK, UK
+    string recipient_name
+    string phone
     string address
     string city
-    string status
+    string region
+    string status "AWAITING_PAYMENT | PREPARING | SHIPPED | DELIVERED | CANCELLED"
   }
 ```
 
-- ✅ `products`
-- ⏳ `customers`, `transactions`, `deliveries`
+- Money is stored as integer cents (`bigint`), never floats; the transaction keeps the price it was
+  charged at.
+- The schema is owned by migrations (`backend/src/database/migrations`), applied on boot;
+  `synchronize` is off. The repository tests run those migrations on a real PostgreSQL engine
+  (PGlite), so the SQL is tested without Docker.
 
 ## API
 
@@ -118,8 +160,17 @@ erDiagram
 | GET | `/api/products` | List products with stock | ✅ |
 | GET | `/api/products/:id` | Product detail (404 if missing, 400 if not a UUID) | ✅ |
 | GET | `/api/quotes?productId=&quantity=` | Payment summary: product amount + base fee + delivery fee (400 invalid, 404 missing product, 409 not enough stock) | ✅ |
+| GET | `/api/payments/config` | Public key, tokenization URL and legal documents to accept (no secrets) | ✅ |
+| POST | `/api/transactions` | Create and charge a transaction. Header `Idempotency-Key` (8–64 chars). Body: product, quantity, customer, delivery, `cardToken`, `termsAccepted`. 400 / 404 / 409 | ✅ |
+| GET | `/api/transactions/:id` | Transaction status (syncs PENDING with the gateway) | ✅ |
+| GET | `/api/customers/:id` | Customer with masked email and phone | ✅ |
+| GET | `/api/deliveries/:id` | Delivery status and address (masked phone) | ✅ |
+| PATCH | `/api/deliveries/:id` | Back office: `{ "status": "SHIPPED" \| "DELIVERED" }`, requires `X-Admin-Key` | ✅ |
 
-Interactive docs: `/api/docs` (Swagger / OpenAPI).
+Interactive docs: `/api/docs` (Swagger / OpenAPI), with every DTO, header and error response.
+
+Sandbox test cards: `4242 4242 4242 4242` (approved) and `4111 1111 1111 1111` (declined), any
+future expiry and any 3-digit CVC.
 
 ## Running locally
 
@@ -131,7 +182,8 @@ docker compose up --build        # web: http://localhost:8080  api: http://local
 
 # Option B: dev servers
 docker compose up -d db
-cd backend && cp .env.example .env && npm install && npm run start:dev
+cd backend && cp .env.example .env    # fill the PAYMENT_* sandbox values (never commit them)
+npm install && npm run start:dev
 cd frontend && npm install && npm run dev   # http://localhost:5173 (proxies /api)
 ```
 
@@ -146,8 +198,8 @@ Jest fails the run if any global metric drops below **80%**, both locally and in
 
 | App | Statements | Branches | Functions | Lines |
 |---|---|---|---|---|
-| Backend | 100% | 88.7% | 100% | 100% |
-| Frontend | 100% | 100% | 100% | 100% |
+| Backend (115 tests) | 100% | 85.8% | 100% | 100% |
+| Frontend (115 tests) | 99.8% | 98.0% | 99.3% | 100% |
 
 ## CI/CD
 
@@ -166,13 +218,23 @@ Required GitHub configuration:
 | Secret | `DOKPLOY_API_WEBHOOK` | Dokploy deploy webhook for the API service |
 | Secret | `DOKPLOY_WEB_WEBHOOK` | Dokploy deploy webhook for the web service |
 
+Runtime environment (Dokploy): the API needs the variables in `backend/.env.example`
+(`DATABASE_URL`, `PAYMENT_*`, `ADMIN_API_KEY`, `CORS_ORIGIN`); the web container accepts
+`CSP_CONNECT_SRC` with the exact API and payment gateway origins.
+
 ## Security
 
-- Card data is tokenized in the browser with the gateway's public key; the API never receives or
-  stores card numbers or CVC.
+- Card data is tokenized in the browser with the gateway's public key; the API, the Redux store
+  and `localStorage` never see card numbers or CVC. The DTO rejects unknown fields, so a client
+  cannot even send them by mistake.
+- Amounts are always computed on the server; the request has no price fields.
+- Payments are idempotent (`Idempotency-Key`): double clicks and retries never charge twice.
+- Requests to the gateway are signed (integrity signature), have a timeout and never log bodies.
+- Personal data is masked in public responses; delivery updates require an admin key compared in
+  constant time.
 - Secrets live only in environment variables (Dokploy / GitHub Secrets), never in the repository.
 - API: `helmet` security headers, strict CORS, global validation with whitelisting.
-- Web: nginx with CSP, HSTS, `X-Frame-Options`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`.
+- Web: nginx with CSP (configurable `connect-src`), HSTS, `X-Frame-Options`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`.
 - Containers run as non-root users.
 
 ## Use of AI
