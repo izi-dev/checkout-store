@@ -1,6 +1,6 @@
 import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
 import { getJson } from '../../../shared/http/httpClient';
-import type { LoadStatus } from '../../products/productsSlice';
+import type { LoadStatus } from '../../../shared/types/loadStatus';
 
 /** Served by our API: public key, tokenization URL and the legal documents to accept. */
 export interface PaymentConfig {

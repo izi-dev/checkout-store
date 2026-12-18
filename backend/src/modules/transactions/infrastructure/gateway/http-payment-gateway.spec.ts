@@ -27,7 +27,13 @@ const request: CardPaymentRequest = {
   acceptanceToken: 'acc',
   personalDataToken: 'pers',
   customer: { email: 'ana@example.com', fullName: 'Ana Pérez', phone: '3001234567' },
-  shipping: { recipientName: 'Ana Pérez', phone: '3001234567', address: 'Calle 10', city: 'Medellín', region: 'Antioquia' },
+  shipping: {
+    recipientName: 'Ana Pérez',
+    phone: '3001234567',
+    address: 'Calle 10',
+    city: 'Medellín',
+    region: 'Antioquia',
+  },
 };
 
 const setup = () => {
@@ -35,8 +41,7 @@ const setup = () => {
   return { fetchFn, gateway: new HttpPaymentGateway(config, fetchFn) };
 };
 
-const sentBody = (fetchFn: jest.Mock<typeof fetch>) =>
-  JSON.parse(fetchFn.mock.calls[0][1]!.body as string);
+const sentBody = (fetchFn: jest.Mock<typeof fetch>) => JSON.parse(fetchFn.mock.calls[0][1]!.body as string);
 
 describe('HttpPaymentGateway', () => {
   it('signs reference + amount + currency + secret with SHA-256', () => {
@@ -51,9 +56,19 @@ describe('HttpPaymentGateway', () => {
   });
 
   it('maps unknown statuses to ERROR', () => {
-    expect(toGatewayPayment({ id: '1', status: 'APPROVED' })).toEqual({ id: '1', status: 'APPROVED', message: null });
-    expect(toGatewayPayment({ id: '1', status: 'WEIRD' })).toEqual({ id: '1', status: 'ERROR', message: 'Unknown status WEIRD' });
-    expect(toGatewayPayment({ id: '1', status: 'ERROR', status_message: 'x' })).toMatchObject({ message: 'x' });
+    expect(toGatewayPayment({ id: '1', status: 'APPROVED' })).toEqual({
+      id: '1',
+      status: 'APPROVED',
+      message: null,
+    });
+    expect(toGatewayPayment({ id: '1', status: 'WEIRD' })).toEqual({
+      id: '1',
+      status: 'ERROR',
+      message: 'Unknown status WEIRD',
+    });
+    expect(toGatewayPayment({ id: '1', status: 'ERROR', status_message: 'x' })).toMatchObject({
+      message: 'x',
+    });
     expect(toGatewayPayment({ id: '1', status: 'ERROR' })).toMatchObject({ message: null });
   });
 
@@ -83,7 +98,9 @@ describe('HttpPaymentGateway', () => {
 
   it('creates a signed card transaction with the private key', async () => {
     const { fetchFn, gateway } = setup();
-    fetchFn.mockResolvedValue(response(201, { data: { id: 'gw-1', status: 'PENDING', status_message: null } }));
+    fetchFn.mockResolvedValue(
+      response(201, { data: { id: 'gw-1', status: 'PENDING', status_message: null } }),
+    );
 
     await expect(gateway.createCardPayment(request)).resolves.toEqual({
       ok: true,
@@ -91,7 +108,10 @@ describe('HttpPaymentGateway', () => {
     });
     const [url, init] = fetchFn.mock.calls[0];
     expect(url).toBe('https://gateway.test/v1/transactions');
-    expect(init).toMatchObject({ method: 'POST', headers: expect.objectContaining({ Authorization: 'Bearer prv_test' }) });
+    expect(init).toMatchObject({
+      method: 'POST',
+      headers: expect.objectContaining({ Authorization: 'Bearer prv_test' }),
+    });
     expect(sentBody(fetchFn)).toMatchObject({
       reference: 'CS-1',
       amount_in_cents: 3_300_000,
@@ -107,7 +127,9 @@ describe('HttpPaymentGateway', () => {
 
   it('reads a transaction status', async () => {
     const { fetchFn, gateway } = setup();
-    fetchFn.mockResolvedValue(response(200, { data: { id: 'gw 1', status: 'DECLINED', status_message: 'Sin fondos' } }));
+    fetchFn.mockResolvedValue(
+      response(200, { data: { id: 'gw 1', status: 'DECLINED', status_message: 'Sin fondos' } }),
+    );
     await expect(gateway.getPayment('gw 1')).resolves.toEqual({
       ok: true,
       value: { id: 'gw 1', status: 'DECLINED', message: 'Sin fondos' },
@@ -119,7 +141,10 @@ describe('HttpPaymentGateway', () => {
     const { fetchFn, gateway } = setup();
     fetchFn.mockResolvedValueOnce(
       response(422, {
-        error: { type: 'INPUT_VALIDATION_ERROR', messages: { 'payment_method.token': ['4242 is not valid'] } },
+        error: {
+          type: 'INPUT_VALIDATION_ERROR',
+          messages: { 'payment_method.token': ['4242 is not valid'] },
+        },
       }),
     );
     await expect(gateway.createCardPayment(request)).resolves.toEqual({
@@ -131,10 +156,20 @@ describe('HttpPaymentGateway', () => {
     });
 
     fetchFn.mockResolvedValueOnce(response(401, { error: { reason: 'Invalid key' } }));
-    await expect(gateway.getPayment('x')).resolves.toMatchObject({ error: { message: expect.stringContaining('401: Invalid key') } });
+    await expect(gateway.getPayment('x')).resolves.toMatchObject({
+      error: { message: expect.stringContaining('401: Invalid key') },
+    });
 
-    fetchFn.mockResolvedValueOnce({ ok: true, status: 200, json: async () => { throw new SyntaxError(); } } as unknown as Response);
-    await expect(gateway.getPayment('x')).resolves.toMatchObject({ error: { message: expect.stringContaining('unexpected response') } });
+    fetchFn.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      json: async () => {
+        throw new SyntaxError();
+      },
+    } as unknown as Response);
+    await expect(gateway.getPayment('x')).resolves.toMatchObject({
+      error: { message: expect.stringContaining('unexpected response') },
+    });
   });
 
   it('turns network failures and timeouts into GATEWAY errors', async () => {

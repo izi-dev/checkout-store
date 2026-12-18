@@ -1,15 +1,24 @@
-import { aCardSummary, aDelivery } from '../../test/fixtures';
-import { checkoutStarted, initialCheckoutState, paymentDetailsSubmitted } from '../features/checkout/checkoutSlice';
-import { loadCheckoutState, persistCheckout, STORAGE_KEY } from './persistence';
+import { aCartLine, aCardSummary, aDelivery, aProduct } from '../../test/fixtures';
+import { itemAdded, initialCartState } from '../features/cart/cartSlice';
+import {
+  checkoutStarted,
+  initialCheckoutState,
+  paymentDetailsSubmitted,
+} from '../features/checkout/checkoutSlice';
+import { CART_STORAGE_KEY, loadPersistedState, persistState, STORAGE_KEY } from './persistence';
 import { makeStore } from './store';
 
-describe('checkout persistence', () => {
+describe('persistence', () => {
   beforeEach(() => localStorage.clear());
 
-  it('restores a saved checkout', () => {
-    const saved = { ...initialCheckoutState, step: 'summary', productId: 'p-1' };
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
-    expect(loadCheckoutState()).toEqual(saved);
+  it('restores a saved checkout and cart', () => {
+    const checkout = { ...initialCheckoutState, step: 'summary' };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(checkout));
+    localStorage.setItem(CART_STORAGE_KEY, JSON.stringify([aCartLine({ quantity: 2 })]));
+    expect(loadPersistedState()).toEqual({
+      checkout,
+      cart: { ...initialCartState, lines: [aCartLine({ quantity: 2 })] },
+    });
   });
 
   it.each([
@@ -17,37 +26,58 @@ describe('checkout persistence', () => {
     ['invalid JSON', '{oops'],
     ['unknown step', JSON.stringify({ ...initialCheckoutState, step: 'hacked' })],
     ['not an object', JSON.stringify('summary')],
-    ['a v1 checkout without payment fields', JSON.stringify({ step: 'summary', quantity: 1, productId: 'p-1' })],
-    ['a card without token', JSON.stringify({ ...initialCheckoutState, card: { brand: 'VISA', last4: '4242' } })],
-  ])('ignores %s', (_case, raw) => {
+    [
+      'a v1 checkout without payment fields',
+      JSON.stringify({ step: 'summary', quantity: 1, productId: 'p-1' }),
+    ],
+    [
+      'a card without token',
+      JSON.stringify({ ...initialCheckoutState, card: { brand: 'VISA', last4: '4242' } }),
+    ],
+  ])('ignores a checkout with %s', (_case, raw) => {
     if (raw !== null) localStorage.setItem(STORAGE_KEY, raw);
-    expect(loadCheckoutState()).toBeUndefined();
+    expect(loadPersistedState().checkout).toBeUndefined();
   });
 
-  it('saves checkout changes and never the card number or CVC', () => {
-    const store = makeStore();
-    const unsubscribe = persistCheckout(store);
-
-    store.dispatch(checkoutStarted('p-1'));
-    store.dispatch(
-      paymentDetailsSubmitted({ quantity: 1, delivery: aDelivery(), card: aCardSummary() }),
+  it('keeps only valid cart lines and ignores a cart that is not a list', () => {
+    localStorage.setItem(
+      CART_STORAGE_KEY,
+      JSON.stringify([aCartLine(), { productId: 'x' }, aCartLine({ productId: 'p-2', quantity: 0 }), null]),
     );
+    expect(loadPersistedState().cart?.lines).toEqual([aCartLine()]);
+
+    localStorage.setItem(CART_STORAGE_KEY, JSON.stringify({ lines: [] }));
+    expect(loadPersistedState().cart).toBeUndefined();
+  });
+
+  it('saves the checkout and the cart, never the card number or CVC', () => {
+    const store = makeStore();
+    const unsubscribe = persistState(store);
+
+    store.dispatch(itemAdded(aProduct(), 2));
+    store.dispatch(checkoutStarted());
+    store.dispatch(paymentDetailsSubmitted({ delivery: aDelivery(), card: aCardSummary() }));
 
     const raw = localStorage.getItem(STORAGE_KEY)!;
     expect(JSON.parse(raw)).toMatchObject({ step: 'summary', card: { last4: '4242' } });
     expect(raw).not.toMatch(/4242 ?4242 ?4242 ?4242|cvc/i);
+    expect(JSON.parse(localStorage.getItem(CART_STORAGE_KEY)!)).toEqual([aCartLine({ quantity: 2 })]);
     unsubscribe();
   });
 
-  it('does not write when other slices change, and survives storage errors', () => {
-    const storage = { setItem: jest.fn(() => { throw new Error('QuotaExceeded'); }) } as unknown as Storage;
+  it('does not write when nothing persisted changes, and survives storage errors', () => {
+    const storage = {
+      setItem: jest.fn(() => {
+        throw new Error('QuotaExceeded');
+      }),
+    } as unknown as Storage;
     const store = makeStore();
-    persistCheckout(store, storage);
+    persistState(store, storage);
 
-    store.dispatch({ type: 'products/load/pending' });
+    store.dispatch({ type: 'unrelated/action' });
     expect(storage.setItem).not.toHaveBeenCalled();
 
-    expect(() => store.dispatch(checkoutStarted('p-1'))).not.toThrow();
+    expect(() => store.dispatch(checkoutStarted())).not.toThrow();
     expect(storage.setItem).toHaveBeenCalledTimes(1);
   });
 });

@@ -1,15 +1,17 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { DomainError } from '../../../shared/domain/domain-error.js';
-import { ok, Result } from '../../../shared/domain/result.js';
-import { Product } from '../domain/product.js';
+import { flatMapAsync, ok, Result } from '../../../shared/domain/result.js';
+import type { ProductPage, ProductQuery } from '../domain/product-query.js';
+import { validateProductQuery } from '../domain/product-query.js';
 import type { ProductRepository } from '../domain/product.repository.js';
 import { PRODUCT_REPOSITORY } from '../domain/product.repository.js';
 
+/** Searches, filters, sorts and paginates the catalogue. */
 @Injectable()
 export class ListProductsUseCase {
   constructor(@Inject(PRODUCT_REPOSITORY) private readonly products: ProductRepository) {}
 
-  async execute(): Promise<Result<Product[], DomainError>> {
-    return ok(await this.products.findAll());
+  execute(query: ProductQuery): Promise<Result<ProductPage, DomainError>> {
+    return flatMapAsync(validateProductQuery(query), async (valid) => ok(await this.products.search(valid)));
   }
 }

@@ -2,16 +2,26 @@ import { aProduct } from '../../../../test/support/product.fixture.js';
 import { fakePaymentGateway, gatewayDown } from '../../../../test/support/fake-payment-gateway.js';
 import { InMemoryStore } from '../../../../test/support/in-memory-store.js';
 import { ok } from '../../../shared/domain/result.js';
-import { CreateTransactionCommand, CreateTransactionUseCase, newReference } from './create-transaction.use-case.js';
+import {
+  CreateTransactionCommand,
+  CreateTransactionUseCase,
+  newReference,
+} from './create-transaction.use-case.js';
 import { GetPaymentConfigUseCase } from './get-payment-config.use-case.js';
 import { GetTransactionUseCase } from './get-transaction.use-case.js';
 
 const fees = { baseFeeInCents: 300_000, deliveryFeeInCents: 1_000_000 };
 
-const command = (overrides: Partial<CreateTransactionCommand> = {}): CreateTransactionCommand => ({
+type CommandOverrides = Partial<CreateTransactionCommand> & { productId?: string; quantity?: number };
+
+/** One-line cart by default; productId/quantity are shortcuts for that line. */
+const command = ({
+  productId = aProduct().id,
+  quantity = 2,
+  ...overrides
+}: CommandOverrides = {}): CreateTransactionCommand => ({
   idempotencyKey: null,
-  productId: aProduct().id,
-  quantity: 2,
+  items: [{ productId, quantity }],
   customer: { fullName: 'Ana Pérez', email: 'ana@example.com', phone: '3001234567' },
   delivery: { address: 'Calle 10 # 20-30', city: 'Medellín', region: 'Antioquia' },
   cardToken: 'tok_test',
@@ -43,7 +53,9 @@ describe('CreateTransactionUseCase', () => {
       ok: true,
       value: {
         status: 'PENDING',
-        quantity: 2,
+        items: [
+          { productId: aProduct().id, productName: 'Test product', quantity: 2, amountInCents: 2_000_000 },
+        ],
         productAmountInCents: 2_000_000,
         totalInCents: 3_300_000,
         gatewayTransactionId: 'gw-1',
@@ -67,7 +79,9 @@ describe('CreateTransactionUseCase', () => {
 
   it('finalizes immediately when the gateway answers with a final status', async () => {
     const { create, gateway, stockOf } = setup();
-    gateway.createCardPayment.mockResolvedValueOnce(ok({ id: 'gw-2', status: 'DECLINED', message: 'Fondos insuficientes' }));
+    gateway.createCardPayment.mockResolvedValueOnce(
+      ok({ id: 'gw-2', status: 'DECLINED', message: 'Fondos insuficientes' }),
+    );
     const result = await create.execute(command());
     expect(result).toMatchObject({
       ok: true,
@@ -119,6 +133,56 @@ describe('CreateTransactionUseCase', () => {
     expect(gateway.createCardPayment).not.toHaveBeenCalled();
   });
 
+  it('orders several products at once and releases all of them when the payment fails', async () => {
+    const { store, gateway, create } = setup(5);
+    const wave = aProduct({
+      id: '9a1e5c9a-3b2d-4c8e-9a1f-2d3e4f5a6b7c',
+      name: 'Wave',
+      priceInCents: 500_000,
+      stock: 2,
+    });
+    store.products.set(wave.id, wave);
+    gateway.createCardPayment.mockResolvedValue(
+      ok({ id: 'gw-2', status: 'DECLINED', message: 'Fondos insuficientes' }),
+    );
+
+    const result = await create.execute(
+      command({
+        items: [
+          { productId: aProduct().id, quantity: 1 },
+          { productId: wave.id, quantity: 2 },
+        ],
+      }),
+    );
+    expect(result).toMatchObject({
+      ok: true,
+      value: { status: 'DECLINED', productAmountInCents: 2_000_000, totalInCents: 3_300_000 },
+    });
+    expect(result.ok && result.value.items.map((item) => item.productName)).toEqual(['Test product', 'Wave']);
+    expect(store.products.get(aProduct().id)!.stock).toBe(5);
+    expect(store.products.get(wave.id)!.stock).toBe(2);
+    expect(gateway.createCardPayment).toHaveBeenCalledWith(
+      expect.objectContaining({ amountInCents: 3_300_000 }),
+    );
+  });
+
+  it('reserves nothing when one line of the cart is short', async () => {
+    const { store, gateway, create } = setup(5);
+    const wave = aProduct({ id: '9a1e5c9a-3b2d-4c8e-9a1f-2d3e4f5a6b7c', name: 'Wave', stock: 1 });
+    store.products.set(wave.id, wave);
+    const result = await create.execute(
+      command({
+        items: [
+          { productId: aProduct().id, quantity: 1 },
+          { productId: wave.id, quantity: 2 },
+        ],
+      }),
+    );
+    expect(result).toMatchObject({ ok: false, error: { kind: 'CONFLICT' } });
+    expect(store.products.get(aProduct().id)!.stock).toBe(5);
+    expect(gateway.createCardPayment).not.toHaveBeenCalled();
+  });
+
   it('propagates a conflict when stock runs out between pricing and reservation', async () => {
     const { store, gateway } = setup(2);
     const transactions = store.transactionRepository;
@@ -126,7 +190,8 @@ describe('CreateTransactionUseCase', () => {
       ...transactions,
       // Another buyer takes the last units right after this order was priced.
       createPending: async (data: Parameters<typeof transactions.createPending>[0]) => {
-        store.products.set(data.productId, { ...store.products.get(data.productId)!, stock: 0 });
+        const { productId } = data.items[0];
+        store.products.set(productId, { ...store.products.get(productId)!, stock: 0 });
         return transactions.createPending(data);
       },
     };
@@ -155,7 +220,10 @@ describe('GetTransactionUseCase', () => {
     const id = created.ok ? created.value.id : '';
 
     const result = await get.execute(id);
-    expect(result).toMatchObject({ ok: true, value: { status: 'APPROVED', delivery: { status: 'PREPARING' } } });
+    expect(result).toMatchObject({
+      ok: true,
+      value: { status: 'APPROVED', delivery: { status: 'PREPARING' } },
+    });
     expect(stockOf()).toBe(3);
   });
 

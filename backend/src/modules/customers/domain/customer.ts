@@ -21,4 +21,5 @@ export const maskEmail = (email: string): string => {
   return `${user.slice(0, 1)}***@${domain}`;
 };
 
-export const maskPhone = (phone: string): string => `${'*'.repeat(Math.max(phone.length - 4, 0))}${phone.slice(-4)}`;
+export const maskPhone = (phone: string): string =>
+  `${'*'.repeat(Math.max(phone.length - 4, 0))}${phone.slice(-4)}`;

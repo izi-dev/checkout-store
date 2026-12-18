@@ -8,21 +8,18 @@ describe('GetQuoteUseCase', () => {
     deliveryFeeInCents: 200,
   });
 
-  it('quotes an existing product', async () => {
-    const result = await useCase.execute({ productId: product.id, quantity: 1 });
-    expect(result).toMatchObject({ ok: true, value: { totalInCents: 1_000_300 } });
+  it('quotes a cart of existing products', async () => {
+    const result = await useCase.execute([{ productId: product.id, quantity: 1 }]);
+    expect(result).toMatchObject({ ok: true, value: { totalInCents: 1_000_300, itemCount: 1 } });
   });
 
-  it('returns NOT_FOUND for an unknown product (and skips the calculation)', async () => {
-    const result = await useCase.execute({ productId: 'missing', quantity: 1 });
-    expect(result).toEqual({
-      ok: false,
-      error: { kind: 'NOT_FOUND', message: 'Product missing not found' },
-    });
+  it('returns NOT_FOUND for an unknown product', async () => {
+    const result = await useCase.execute([{ productId: 'missing', quantity: 1 }]);
+    expect(result).toEqual({ ok: false, error: { kind: 'NOT_FOUND', message: 'Product missing not found' } });
   });
 
   it('propagates stock conflicts from the domain', async () => {
-    const result = await useCase.execute({ productId: product.id, quantity: 3 });
+    const result = await useCase.execute([{ productId: product.id, quantity: 3 }]);
     expect(result).toMatchObject({ ok: false, error: { kind: 'CONFLICT' } });
   });
 });

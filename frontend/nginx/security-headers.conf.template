@@ -8,4 +8,4 @@ add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" alway
 # Rendered at container start by the image's envsubst step. In production set
 # CSP_CONNECT_SRC to the exact API and payment gateway origins (card tokenization
 # goes straight from the browser to the gateway).
-add_header Content-Security-Policy "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src ${CSP_CONNECT_SRC}; frame-ancestors 'none'; base-uri 'self'; form-action 'self'" always;
+add_header Content-Security-Policy "default-src 'self'; img-src 'self' data: https://images.unsplash.com; style-src 'self'; script-src 'self'; connect-src ${CSP_CONNECT_SRC}; frame-ancestors 'none'; base-uri 'self'; form-action 'self'" always;

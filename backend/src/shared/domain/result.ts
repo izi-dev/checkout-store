@@ -23,10 +23,8 @@ export const err = <E>(error: E): Err<E> => ({ ok: false, error });
 export const map = <T, U, E>(result: Result<T, E>, fn: (value: T) => U): Result<U, E> =>
   result.ok ? ok(fn(result.value)) : result;
 
-export const flatMap = <T, U, E>(
-  result: Result<T, E>,
-  fn: (value: T) => Result<U, E>,
-): Result<U, E> => (result.ok ? fn(result.value) : result);
+export const flatMap = <T, U, E>(result: Result<T, E>, fn: (value: T) => Result<U, E>): Result<U, E> =>
+  result.ok ? fn(result.value) : result;
 
 export const flatMapAsync = async <T, U, E>(
   result: Result<T, E>,

@@ -1,116 +1,108 @@
 .payment-form {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
+  display: grid;
+  gap: 24px;
+  padding: 20px 24px calc(20px + env(safe-area-inset-bottom));
 }
 
-.payment-form__product {
-  display: grid;
-  grid-template-columns: 72px 1fr;
-  grid-template-areas:
-    'image info'
-    'qty qty';
+.order-preview {
+  display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 14px;
   padding: 12px;
   border-radius: var(--radius);
-  background: var(--color-background);
+  background: var(--surface);
 }
 
-.payment-form__product img {
-  grid-area: image;
-  border-radius: 8px;
-}
-
-.payment-form__product-info {
-  grid-area: info;
+.order-preview__thumbs {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
-.payment-form__product .quantity {
-  grid-area: qty;
-  justify-self: start;
+.order-preview__thumbs li {
+  position: relative;
+  width: 48px;
+  height: 48px;
+  margin-left: -6px;
+  border: 2px solid var(--surface);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
 }
 
-@media (min-width: 400px) {
-  .payment-form__product {
-    grid-template-columns: 72px 1fr auto;
-    grid-template-areas: 'image info qty';
-  }
+.order-preview__thumbs li:first-child {
+  margin-left: 0;
 }
 
-.quantity {
-  display: inline-flex;
-  align-items: center;
-  overflow: hidden;
-  border: 1px solid #d1d5db;
-  border-radius: 999px;
-  background: var(--color-surface);
+.order-preview__thumbs img {
+  width: 100%;
+  height: 100%;
+  border-radius: 6px;
+  object-fit: cover;
 }
 
-.quantity__button {
-  width: 40px;
-  height: 40px;
-  border: 0;
-  background: transparent;
-  font-size: 1.25rem;
-  cursor: pointer;
+.order-preview__qty {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  display: grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: var(--radius-pill);
+  background: var(--ink);
+  color: #fff;
+  font-size: 0.6875rem;
+  font-weight: 700;
 }
 
-.quantity__button:disabled {
-  color: #d1d5db;
-  cursor: not-allowed;
-}
-
-.quantity__value {
-  min-width: 2ch;
-  text-align: center;
+.order-preview__more {
+  display: grid;
+  place-items: center;
+  font-size: 0.8125rem;
   font-weight: 600;
 }
 
+.order-preview__text {
+  display: grid;
+  font-size: 0.875rem;
+}
+
+.order-preview__text span {
+  color: var(--muted);
+}
+
 .payment-form__group {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+  display: grid;
+  gap: 14px;
+  min-width: 0;
   margin: 0;
   padding: 0;
   border: 0;
 }
 
 .payment-form__group legend {
-  margin-bottom: 4px;
+  margin-bottom: 14px;
   padding: 0;
-  font-weight: 700;
+  font-size: 1rem;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.payment-form__secure {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: -6px;
+  font-size: 0.8125rem;
+  color: var(--muted);
 }
 
 .payment-form__row {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: 1fr 1fr;
   gap: 12px;
-}
-
-@media (min-width: 360px) {
-  .payment-form__row {
-    grid-template-columns: 1fr 1fr;
-  }
-}
-
-.payment-form__actions {
-  position: sticky;
-  bottom: calc(-1 * var(--space));
-  display: flex;
-  gap: 12px;
-  margin: 0 calc(-1 * var(--space)) calc(-1 * var(--space));
-  padding: 12px var(--space) calc(12px + env(safe-area-inset-bottom));
-  border-top: 1px solid #e5e7eb;
-  background: var(--color-surface);
-}
-
-.payment-form__actions .button {
-  flex: 1;
 }
 
 .saved-card {
@@ -118,27 +110,38 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 12px;
-  padding: 12px;
-  border: 1px solid #d1d5db;
-  border-radius: 10px;
+  padding: 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
 }
 
 .saved-card__text {
-  display: flex;
+  display: grid;
   flex: 1;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.saved-card__text span {
-  color: var(--color-muted);
   font-size: 0.875rem;
 }
 
+.saved-card__text span {
+  color: var(--muted);
+}
+
 .payment-form__error {
-  margin: 0;
-  padding: 12px;
-  border-radius: 10px;
-  background: #fee2e2;
-  color: var(--color-danger);
+  padding: 12px 14px;
+  border-radius: var(--radius);
+  background: var(--danger-bg);
+  color: var(--danger);
+  font-size: 0.875rem;
+}
+
+.payment-form__actions {
+  position: sticky;
+  bottom: 0;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 10px;
+  margin: 0 -24px calc(-20px - env(safe-area-inset-bottom));
+  padding: 14px 24px calc(14px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line);
+  background: rgb(255 255 255 / 0.95);
+  backdrop-filter: blur(8px);
 }

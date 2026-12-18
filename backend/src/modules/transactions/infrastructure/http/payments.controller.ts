@@ -6,9 +6,11 @@ import { GetPaymentConfigUseCase } from '../../application/get-payment-config.us
 import type { PaymentClientConfig } from '../../domain/payment-gateway.js';
 
 export class PaymentConfigResponse {
-  @ApiProperty({ description: 'Public key: safe to expose, only tokenizes cards' }) publicKey: string;
+  @ApiProperty({ description: 'Public key: safe to expose, only tokenizes cards' })
+  publicKey: string;
   @ApiProperty() tokenizationUrl: string;
-  @ApiProperty({ description: 'End-user policy the customer must accept' }) termsUrl: string;
+  @ApiProperty({ description: 'End-user policy the customer must accept' })
+  termsUrl: string;
   @ApiProperty({ description: 'Personal data authorization the customer must accept' })
   personalDataUrl: string;
 

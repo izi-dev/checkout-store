@@ -4,6 +4,7 @@ import {
   ConflictException,
   HttpException,
   NotFoundException,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { DomainError } from '../../domain/domain-error.js';
 import { Result } from '../../domain/result.js';
@@ -18,6 +19,8 @@ const toHttpException = (error: DomainError): HttpException => {
       return new ConflictException(error.message);
     case 'GATEWAY':
       return new BadGatewayException(error.message);
+    case 'UNAUTHORIZED':
+      return new UnauthorizedException(error.message);
   }
 };
 

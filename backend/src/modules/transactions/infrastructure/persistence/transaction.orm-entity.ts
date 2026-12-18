@@ -1,11 +1,11 @@
 import {
-  Check,
   Column,
   CreateDateColumn,
   Entity,
   Index,
   JoinColumn,
   ManyToOne,
+  OneToMany,
   OneToOne,
   PrimaryGeneratedColumn,
   UpdateDateColumn,
@@ -14,14 +14,13 @@ import {
 import { bigintToNumber } from '../../../../shared/infrastructure/persistence/bigint.transformer.js';
 import { CustomerOrmEntity } from '../../../customers/infrastructure/persistence/customer.orm-entity.js';
 import { DeliveryOrmEntity } from '../../../deliveries/infrastructure/persistence/delivery.orm-entity.js';
-import { ProductOrmEntity } from '../../../products/infrastructure/persistence/product.orm-entity.js';
 import type { TransactionStatus } from '../../domain/transaction.js';
+import { TransactionItemOrmEntity } from './transaction-item.orm-entity.js';
 
 const money = { type: 'bigint' as const, transformer: bigintToNumber };
 
 @Entity({ name: 'transactions' })
 @Index(['status', 'createdAt'])
-@Check('CHK_transactions_quantity_positive', '"quantity" > 0')
 export class TransactionOrmEntity {
   @PrimaryGeneratedColumn('uuid')
   id: string;
@@ -38,13 +37,6 @@ export class TransactionOrmEntity {
   @Column({ name: 'status_message', type: 'text', nullable: true })
   statusMessage: string | null;
 
-  @Column({ name: 'product_id', type: 'uuid' })
-  productId: string;
-
-  @ManyToOne(() => ProductOrmEntity, { onDelete: 'RESTRICT' })
-  @JoinColumn({ name: 'product_id' })
-  product: Relation<ProductOrmEntity>;
-
   @Column({ name: 'customer_id', type: 'uuid' })
   customerId: string;
 
@@ -55,8 +47,8 @@ export class TransactionOrmEntity {
   @OneToOne(() => DeliveryOrmEntity, (delivery) => delivery.transaction)
   delivery: Relation<DeliveryOrmEntity>;
 
-  @Column({ type: 'integer' })
-  quantity: number;
+  @OneToMany(() => TransactionItemOrmEntity, (item) => item.transaction, { cascade: ['insert'] })
+  items: Relation<TransactionItemOrmEntity[]>;
 
   @Column({ length: 3 })
   currency: string;

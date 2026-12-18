@@ -7,14 +7,22 @@ export type FinalStatus = Exclude<TransactionStatus, 'PENDING'>;
 
 export const isFinal = (status: TransactionStatus): status is FinalStatus => status !== 'PENDING';
 
+/** A product line of the order, priced when the order was placed. */
+export interface TransactionItem {
+  readonly productId: string;
+  readonly productName: string;
+  readonly quantity: number;
+  readonly unitPriceInCents: number;
+  readonly amountInCents: number;
+}
+
 export interface Transaction {
   readonly id: string;
   readonly reference: string;
   readonly status: TransactionStatus;
   readonly statusMessage: string | null;
-  readonly productId: string;
   readonly customerId: string;
-  readonly quantity: number;
+  readonly items: readonly TransactionItem[];
   readonly currency: string;
   readonly productAmountInCents: number;
   readonly baseFeeInCents: number;
@@ -28,9 +36,8 @@ export interface Transaction {
 export interface NewPendingTransaction {
   readonly reference: string;
   readonly idempotencyKey: string | null;
-  readonly productId: string;
   readonly customerId: string;
-  readonly quantity: number;
+  readonly items: readonly TransactionItem[];
   readonly currency: string;
   readonly productAmountInCents: number;
   readonly baseFeeInCents: number;
@@ -46,7 +53,7 @@ export interface PaymentOutcome {
 
 /**
  * Output port. Implementations must make createPending and finalize atomic:
- * - createPending reserves stock (fails with CONFLICT when there is not enough)
+ * - createPending reserves the stock of every line, all or nothing (CONFLICT when one is short),
  *   and creates the transaction (PENDING) with its delivery (AWAITING_PAYMENT).
  * - finalize only acts on a PENDING transaction (idempotent): APPROVED assigns the
  *   delivery (PREPARING); any failure releases the stock and cancels the delivery.
@@ -54,6 +61,7 @@ export interface PaymentOutcome {
 export interface TransactionRepository {
   findById(id: string): Promise<Transaction | null>;
   findByIdempotencyKey(key: string): Promise<Transaction | null>;
+  findByReference(reference: string): Promise<Transaction | null>;
   createPending(data: NewPendingTransaction): Promise<Result<Transaction, DomainError>>;
   attachGatewayTransaction(id: string, gatewayTransactionId: string): Promise<Transaction>;
   finalize(id: string, outcome: PaymentOutcome): Promise<Transaction>;

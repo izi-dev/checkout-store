@@ -52,7 +52,9 @@ export const toGatewayPayment = (data: GatewayTransactionData): GatewayPayment =
   return {
     id: data.id,
     status,
-    message: data.status_message ?? (status === 'ERROR' && data.status !== 'ERROR' ? `Unknown status ${data.status}` : null),
+    message:
+      data.status_message ??
+      (status === 'ERROR' && data.status !== 'ERROR' ? `Unknown status ${data.status}` : null),
   };
 };
 
@@ -140,7 +142,9 @@ export class HttpPaymentGateway implements PaymentGateway {
           (body.error?.reason ?? body.error?.type ?? 'unexpected response') +
           (fields.length ? ` [${fields.join(', ')}]` : '');
         // Never log request bodies: they carry tokens and personal data.
-        this.logger.warn(`Gateway ${init.method ?? 'GET'} ${path.split('/')[1]} failed: ${response.status} ${reason}`);
+        this.logger.warn(
+          `Gateway ${init.method ?? 'GET'} ${path.split('/')[1]} failed: ${response.status} ${reason}`,
+        );
         return err(gatewayError(`Payment gateway rejected the request (${response.status}: ${reason})`));
       }
       return ok(body.data);

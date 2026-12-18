@@ -65,6 +65,8 @@ export class DeliveriesController {
     @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
     @Body() body: UpdateDeliveryBody,
   ): Promise<DeliveryResponse> {
-    return unwrapOrThrow(map(await this.updateDeliveryStatus.execute(id, body.status), DeliveryResponse.from));
+    return unwrapOrThrow(
+      map(await this.updateDeliveryStatus.execute(id, body.status), DeliveryResponse.from),
+    );
   }
 }

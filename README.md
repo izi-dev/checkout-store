@@ -13,33 +13,41 @@ Mobile-first single page app to buy a product with a credit card through a payme
 
 | Layer | Tech |
 |---|---|
-| Frontend | React 19, Vite, Redux Toolkit (Flux), CSS with flexbox/grid (mobile first) |
+| Frontend | React 19, Vite, Redux Toolkit (Flux: cart and checkout), TanStack Query (server state and cache), CSS with flexbox/grid (mobile first), Inter (self-hosted) |
 | Backend | NestJS 12 (ESM), TypeScript, TypeORM, PostgreSQL |
 | Tests | Jest + Testing Library (front), Jest + ts-jest (back), 80% threshold enforced |
 | Infra | Docker, GitHub Actions, GHCR, Dokploy (VPS on AWS EC2) |
+| Formatting | Prettier, one config for both apps (`.prettierrc.json`) |
 
 ## Business flow
 
-`1. Product page → 2. Card / delivery info → 3. Summary → 4. Final status → 5. Product page`
+`1. Catalogue + cart → 2. Card / delivery info → 3. Summary → 4. Final status → 5. Catalogue`
 
-1. **Product page**: products with price and stock (`GET /api/products`).
+1. **Catalogue and cart**: 18 products in 6 categories with search (accent-insensitive), category,
+   price range, "in stock only" and sort filters, all kept in the URL; infinite "load more" pages
+   (`GET /api/products`, `GET /api/categories`). "Agregar al carrito" adds products to a cart
+   (drawer with quantities, remove and subtotal) that survives a refresh.
 2. **Card and delivery** (modal): VISA / MasterCard detection, Luhn and expiry validation. The card
    is tokenized **from the browser** straight to the payment gateway with the public key; only the
    token, brand and last 4 digits are kept.
-3. **Summary** (backdrop): the API prices the order (`GET /api/quotes`): product amount + base fee +
-   delivery fee. The customer accepts the gateway's end-user policy and personal data authorization.
+3. **Summary** (backdrop): the API prices the cart (`POST /api/quotes`): every line + base fee +
+   delivery fee, charged once per order. The customer accepts the gateway's end-user policy and personal data authorization.
 4. **Payment**: `POST /api/transactions` (with an `Idempotency-Key`)
    1. prices the order again on the server (client amounts are never accepted),
-   2. creates the transaction in **PENDING** and reserves stock atomically,
+   2. creates the transaction in **PENDING** with its lines and reserves the stock of every line
+      atomically (all or nothing; rows are locked in id order so two carts never deadlock),
    3. charges the card through the gateway (with fresh, single-use acceptance tokens),
    4. stores the result. The web polls `GET /api/transactions/:id`, which syncs PENDING
-      transactions with the gateway, until the status is final.
+      transactions with the gateway, until the status is final. The gateway also notifies the
+      final status to `POST /api/payments/events` (signed webhook), so an order is finalized even
+      if the customer closes the browser.
 5. **Final status → product page**: if APPROVED the stock stays taken and the delivery moves to
-   `PREPARING`; DECLINED / ERROR / VOIDED release the stock and cancel the delivery. "Volver a la
-   tienda" reloads the products with the updated stock.
+   `PREPARING` and the cart is emptied; DECLINED / ERROR / VOIDED release the stock of every line and
+   cancel the delivery (the cart stays, to try another card). Back in the store, the cached
+   catalogue is invalidated so the stock is fetched again.
 
-The checkout progress (step, quantity, delivery data, card token and last 4, idempotency key,
-transaction id) is persisted in `localStorage`, so a refresh resumes where the customer was,
+The cart (product ids, quantities and a display snapshot) and the checkout progress (step,
+delivery data, card token and last 4, idempotency key, transaction id) are persisted in `localStorage`, so a refresh resumes where the customer was,
 including polling a payment in progress.
 
 ## Architecture
@@ -84,19 +92,29 @@ backend/src
 
 ```
 frontend/src
-├── app/                 store (Redux Toolkit) and typed hooks
-├── features/products/   slice, API adapter, ProductPage, ProductCard
-├── features/checkout/   checkout, quote, payment config and transaction slices;
+├── app/                 store (Redux Toolkit), TanStack Query client, persistence
+├── features/products/   queries (infinite catalogue, categories), URL filters, catalogue UI
+├── features/cart/       cart slice, header bag, drawer, "added" toast
+├── features/checkout/   checkout, quote, payment config and transaction slices; lazy-loaded
 │                        form, summary and status screens; card tokenizer; polling hook
-├── shared/              http client, UI (Modal, Backdrop), money formatting
+├── shared/              http client, UI (Modal, Backdrop, ProductImage, icons), money formatting
 └── config/env.ts        the only file that reads import.meta.env
 ```
+
+- **Server state** (products, categories) lives in TanStack Query: cached per filter combination,
+  previous results kept while new filters load, 4xx errors are not retried. **Client state** (cart,
+  checkout, quote, payment) lives in Redux.
+- Performance: the checkout is a separate chunk loaded on intent (hovering the cart); product photos
+  are lazy, responsive (`srcset`) and served as AVIF/WebP by the image CDN; skeletons keep the
+  layout stable while loading. Animations respect `prefers-reduced-motion`.
+- Product photos: [Unsplash](https://unsplash.com) (free license).
 
 ## Data model
 
 ```mermaid
 erDiagram
-  PRODUCT ||--o{ TRANSACTION : "is bought in"
+  PRODUCT ||--o{ TRANSACTION_ITEM : "is bought in"
+  TRANSACTION ||--|{ TRANSACTION_ITEM : contains
   CUSTOMER ||--o{ TRANSACTION : pays
   TRANSACTION ||--o| DELIVERY : "is delivered by"
 
@@ -108,6 +126,19 @@ erDiagram
     string currency
     int stock "CHECK >= 0"
     string image_url
+    string category
+    string brand
+    bigint compare_at_price_in_cents
+    numeric rating
+  }
+  TRANSACTION_ITEM {
+    uuid id PK
+    uuid transaction_id FK
+    uuid product_id FK
+    string product_name
+    int quantity "CHECK > 0"
+    bigint unit_price_in_cents
+    bigint amount_in_cents
   }
   CUSTOMER {
     uuid id PK
@@ -119,9 +150,7 @@ erDiagram
     uuid id PK
     string reference UK "shown to the customer"
     string idempotency_key UK
-    uuid product_id FK
     uuid customer_id FK
-    int quantity "CHECK > 0"
     string currency
     bigint product_amount_in_cents
     bigint base_fee_in_cents
@@ -145,7 +174,7 @@ erDiagram
 ```
 
 - Money is stored as integer cents (`bigint`), never floats; the transaction keeps the price it was
-  charged at.
+  charged at, line by line.
 - The schema is owned by migrations (`backend/src/database/migrations`), applied on boot;
   `synchronize` is off. The repository tests run those migrations on a real PostgreSQL engine
   (PGlite), so the SQL is tested without Docker.
@@ -155,12 +184,14 @@ erDiagram
 | Method | Path | Description | Status |
 |---|---|---|---|
 | GET | `/api/health` | Health check | ✅ |
-| GET | `/api/products` | List products with stock | ✅ |
+| GET | `/api/products` | Paged catalogue: `search`, `category`, `minPrice`/`maxPrice` (cents), `inStock`, `sort` (featured, price_asc, price_desc, rating, name), `page`, `pageSize` (≤ 48) | ✅ |
+| GET | `/api/categories` | Categories with product counts | ✅ |
 | GET | `/api/products/:id` | Product detail (404 if missing, 400 if not a UUID) | ✅ |
-| GET | `/api/quotes?productId=&quantity=` | Payment summary: product amount + base fee + delivery fee (400 invalid, 404 missing product, 409 not enough stock) | ✅ |
+| POST | `/api/quotes` | Prices a cart `{ items: [{ productId, quantity }] }` (1–20 products, 1–100 units each): lines + base fee + delivery fee. Changes nothing. 400 / 404 / 409 | ✅ |
 | GET | `/api/payments/config` | Public key, tokenization URL and legal documents to accept (no secrets) | ✅ |
-| POST | `/api/transactions` | Create and charge a transaction. Header `Idempotency-Key` (8–64 chars). Body: product, quantity, customer, delivery, `cardToken`, `termsAccepted`. 400 / 404 / 409 | ✅ |
-| GET | `/api/transactions/:id` | Transaction status (syncs PENDING with the gateway) | ✅ |
+| POST | `/api/transactions` | Create and charge a transaction. Header `Idempotency-Key` (8–64 chars). Body: `items` (the cart), customer, delivery, `cardToken`, `termsAccepted`. 400 / 404 / 409 | ✅ |
+| GET | `/api/transactions/:id` | Transaction status and lines (syncs PENDING with the gateway) | ✅ |
+| POST | `/api/payments/events` | Gateway webhook (`transaction.updated`). Verifies the SHA-256 checksum with `PAYMENT_EVENTS_SECRET` (401 if invalid), then finalizes the order once | ✅ |
 | GET | `/api/customers/:id` | Customer with masked email and phone | ✅ |
 | GET | `/api/deliveries/:id` | Delivery status and address (masked phone) | ✅ |
 | PATCH | `/api/deliveries/:id` | Back office: `{ "status": "SHIPPED" \| "DELIVERED" }`, requires `X-Admin-Key` | ✅ |
@@ -196,8 +227,8 @@ Jest fails the run if any global metric drops below **80%**, both locally and in
 
 | App | Statements | Branches | Functions | Lines |
 |---|---|---|---|---|
-| Backend (115 tests) | 100% | 85.8% | 100% | 100% |
-| Frontend (115 tests) | 99.8% | 98.0% | 99.3% | 100% |
+| Backend (156 tests) | 99.4% | 87.9% | 99.5% | 99.6% |
+| Frontend (143 tests) | 98.9% | 95.8% | 96.8% | 99.3% |
 
 ## CI/CD
 

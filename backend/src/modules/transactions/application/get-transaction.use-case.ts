@@ -10,7 +10,8 @@ import { isFinal, TRANSACTION_REPOSITORY } from '../domain/transaction.js';
 @Injectable()
 export class GetTransactionUseCase {
   constructor(
-    @Inject(TRANSACTION_REPOSITORY) private readonly transactions: TransactionRepository,
+    @Inject(TRANSACTION_REPOSITORY)
+    private readonly transactions: TransactionRepository,
     @Inject(PAYMENT_GATEWAY) private readonly gateway: PaymentGateway,
   ) {}
 

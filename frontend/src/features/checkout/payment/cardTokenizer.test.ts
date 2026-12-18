@@ -19,7 +19,10 @@ describe('tokenizeCard', () => {
     });
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe('https://gateway.test/v1/tokens/cards');
-    expect(init.headers).toEqual({ Authorization: 'Bearer pub_test_key', 'Content-Type': 'application/json' });
+    expect(init.headers).toEqual({
+      Authorization: 'Bearer pub_test_key',
+      'Content-Type': 'application/json',
+    });
     expect(JSON.parse(init.body)).toEqual({
       number: '4242424242424242',
       cvc: '123',
@@ -31,7 +34,9 @@ describe('tokenizeCard', () => {
 
   it('fails with a friendly message when the gateway rejects the card', async () => {
     fetchMock.mockResolvedValue(jsonResponse({ error: { type: 'INPUT_VALIDATION_ERROR' } }, { status: 422 }));
-    await expect(tokenizeCard(aPaymentConfig(), card, 'VISA')).rejects.toThrow('La pasarela rechazó la tarjeta');
+    await expect(tokenizeCard(aPaymentConfig(), card, 'VISA')).rejects.toThrow(
+      'La pasarela rechazó la tarjeta',
+    );
   });
 
   it('fails when the response is not JSON', async () => {

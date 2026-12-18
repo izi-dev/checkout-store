@@ -1,19 +1,24 @@
+import { QueryClientProvider } from '@tanstack/react-query';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Provider } from 'react-redux';
 import { App } from './App';
-import { loadCheckoutState, persistCheckout } from './app/persistence';
+import { loadPersistedState, persistState } from './app/persistence';
+import { createQueryClient } from './app/queryClient';
 import { makeStore } from './app/store';
+import '@fontsource-variable/inter';
 import './index.css';
 
-const checkout = loadCheckoutState();
-const store = makeStore(checkout ? { checkout } : undefined);
-persistCheckout(store);
+const store = makeStore(loadPersistedState());
+persistState(store);
+const queryClient = createQueryClient();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <Provider store={store}>
-      <App />
-    </Provider>
+    <QueryClientProvider client={queryClient}>
+      <Provider store={store}>
+        <App />
+      </Provider>
+    </QueryClientProvider>
   </StrictMode>,
 );

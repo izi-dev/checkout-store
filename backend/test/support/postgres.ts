@@ -7,6 +7,7 @@ import { CustomerOrmEntity } from '../../src/modules/customers/infrastructure/pe
 import { DeliveryOrmEntity } from '../../src/modules/deliveries/infrastructure/persistence/delivery.orm-entity.js';
 import { ProductOrmEntity } from '../../src/modules/products/infrastructure/persistence/product.orm-entity.js';
 import { TransactionOrmEntity } from '../../src/modules/transactions/infrastructure/persistence/transaction.orm-entity.js';
+import { TransactionItemOrmEntity } from '../../src/modules/transactions/infrastructure/persistence/transaction-item.orm-entity.js';
 
 /**
  * Real PostgreSQL (PGlite, WASM) behind the normal `pg` driver: integration tests
@@ -24,7 +25,13 @@ export const startPostgres = async () => {
     port,
     username: 'postgres',
     database: 'postgres',
-    entities: [ProductOrmEntity, CustomerOrmEntity, TransactionOrmEntity, DeliveryOrmEntity],
+    entities: [
+      ProductOrmEntity,
+      CustomerOrmEntity,
+      TransactionOrmEntity,
+      TransactionItemOrmEntity,
+      DeliveryOrmEntity,
+    ],
     migrations: MIGRATIONS,
     migrationsRun: true,
     uuidExtension: 'pgcrypto',

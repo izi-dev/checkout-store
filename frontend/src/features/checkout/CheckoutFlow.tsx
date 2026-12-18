@@ -1,7 +1,9 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect } from 'react';
 import { useAppDispatch, useAppSelector } from '../../app/hooks';
 import { Modal } from '../../shared/ui/Modal';
-import { loadProducts } from '../products/productsSlice';
+import { cartCleared, cartOpened, selectCartLines, selectOrderItems } from '../cart/cartSlice';
+import { refreshCatalog } from '../products/productQueries';
 import type { CardBrand, CardForm } from './cardValidation';
 import {
   checkoutCancelled,
@@ -21,24 +23,22 @@ import { useTransactionPolling } from './transaction/useTransactionPolling';
 
 const PENDING_QUOTE: QuoteState = { ...initialQuoteState, status: 'loading' };
 
-/** Renders the checkout step the user is on, on top of the product page. */
+/** Renders the checkout step the user is on, on top of the store. */
 export function CheckoutFlow() {
   const dispatch = useAppDispatch();
-  const { step, productId, quantity, delivery, card, transactionId } = useAppSelector(
-    (state) => state.checkout,
-  );
-  const products = useAppSelector((state) => state.products);
+  const { step, delivery, card, transactionId } = useAppSelector((state) => state.checkout);
+  const lines = useAppSelector(selectCartLines);
+  const items = useAppSelector(selectOrderItems);
   const quote = useAppSelector((state) => state.quote);
   const paymentConfig = useAppSelector((state) => state.paymentConfig);
   const transaction = useAppSelector((state) => state.transaction);
-  const product = products.items.find((item) => item.id === productId);
+  const queryClient = useQueryClient();
 
-  const productMissing = products.status === 'succeeded' && productId !== null && !product;
-
-  // A restored checkout may point to a product that no longer exists: start over.
+  // Nothing to pay for (cart emptied in another tab, or old data): back to the store.
+  const emptyCart = items.length === 0 && step !== 'status';
   useEffect(() => {
-    if (productMissing) dispatch(checkoutReset());
-  }, [dispatch, productMissing]);
+    if (emptyCart) dispatch(checkoutReset());
+  }, [dispatch, emptyCart]);
 
   // Tokenization (details) and legal terms (summary) need the payment config.
   const needsPaymentConfig = step === 'details' || step === 'summary';
@@ -48,19 +48,26 @@ export function CheckoutFlow() {
 
   const cancel = useCallback(() => dispatch(checkoutCancelled()), [dispatch]);
   const edit = useCallback(() => dispatch(paymentDetailsEditRequested()), [dispatch]);
+  const reviewCart = useCallback(() => {
+    dispatch(checkoutCancelled());
+    dispatch(cartOpened());
+  }, [dispatch]);
   const submit = useCallback(
     (details: PaymentDetailsPayload) => dispatch(paymentDetailsSubmitted(details)),
     [dispatch],
   );
   const requestQuote = useCallback(() => {
-    if (productId) void dispatch(loadQuote({ productId, quantity }));
-  }, [dispatch, productId, quantity]);
+    if (items.length > 0) void dispatch(loadQuote(items));
+  }, [dispatch, items]);
   const pay = useCallback(() => void dispatch(payOrder()), [dispatch]);
+  const approved = transaction.data?.id === transactionId && transaction.data?.status === 'APPROVED';
   const finish = useCallback(() => {
+    // Paid: the cart is done. Declined: keep it so the customer can try another card.
+    if (approved) dispatch(cartCleared());
     dispatch(checkoutReset());
-    // Step 5: back to the product page with the stock updated.
-    void dispatch(loadProducts());
-  }, [dispatch]);
+    // Back to the store with the stock updated (invalidates the cached catalogue).
+    void refreshCatalog(queryClient);
+  }, [approved, dispatch, queryClient]);
 
   const tokenize = useCallback(
     async (cardForm: CardForm, brand: CardBrand) => {
@@ -87,14 +94,13 @@ export function CheckoutFlow() {
     transaction.data?.id === transactionId ? transaction.data?.status : undefined,
   );
 
-  if (!product) return null;
+  if (emptyCart) return null;
 
   if (step === 'details') {
     return (
-      <Modal title="Pago con tarjeta de crédito" onClose={cancel}>
+      <Modal title="Envío y pago" onClose={cancel}>
         <PaymentDetailsForm
-          product={product}
-          initialQuantity={quantity}
+          lines={lines}
           initialDelivery={delivery}
           initialCard={card}
           onSubmit={submit}
@@ -106,16 +112,15 @@ export function CheckoutFlow() {
   }
 
   if (step === 'summary' && card && delivery) {
-    // Never show a quote that belongs to another product or quantity.
-    const isCurrent = quote.key === quoteKey({ productId: product.id, quantity });
+    // Never show a quote that belongs to another cart.
+    const isCurrent = quote.key === quoteKey(items);
     return (
       <PaymentSummary
-        product={product}
-        quantity={quantity}
         card={card}
         delivery={delivery}
         quote={isCurrent ? quote : PENDING_QUOTE}
         onEdit={edit}
+        onReviewCart={reviewCart}
         onClose={cancel}
         onRetry={requestQuote}
         onPay={pay}
@@ -129,7 +134,6 @@ export function CheckoutFlow() {
   if (step === 'status' && delivery) {
     return (
       <PaymentStatus
-        product={product}
         delivery={delivery}
         transaction={transaction.data?.id === transactionId ? transaction.data : null}
         exhausted={polling.exhausted}

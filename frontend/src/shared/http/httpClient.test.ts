@@ -45,7 +45,9 @@ describe('getJson', () => {
 
   it('posts JSON with extra headers', async () => {
     fetchMock.mockResolvedValue(jsonResponse({ id: 't-1' }, { status: 201 }));
-    await expect(postJson('/transactions', { a: 1 }, { 'Idempotency-Key': 'k' })).resolves.toEqual({ id: 't-1' });
+    await expect(postJson('/transactions', { a: 1 }, { 'Idempotency-Key': 'k' })).resolves.toEqual({
+      id: 't-1',
+    });
     expect(fetchMock).toHaveBeenCalledWith('http://api.test/api/transactions', {
       method: 'POST',
       headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'Idempotency-Key': 'k' },

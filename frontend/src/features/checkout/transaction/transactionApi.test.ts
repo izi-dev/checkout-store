@@ -14,12 +14,17 @@ describe('checkout API clients', () => {
     await transactionApi.create({} as never, 'key-123456');
     expect(fetchMock).toHaveBeenCalledWith(
       'http://api.test/api/transactions',
-      expect.objectContaining({ method: 'POST', headers: expect.objectContaining({ 'Idempotency-Key': 'key-123456' }) }),
+      expect.objectContaining({
+        method: 'POST',
+        headers: expect.objectContaining({ 'Idempotency-Key': 'key-123456' }),
+      }),
     );
   });
 
   it('reads a transaction and the payment config', async () => {
-    fetchMock.mockResolvedValueOnce(jsonResponse(aTransaction())).mockResolvedValueOnce(jsonResponse(aPaymentConfig()));
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse(aTransaction()))
+      .mockResolvedValueOnce(jsonResponse(aPaymentConfig()));
     await expect(transactionApi.get('a/b')).resolves.toEqual(aTransaction());
     expect(fetchMock.mock.calls[0][0]).toBe('http://api.test/api/transactions/a%2Fb');
     await expect(paymentConfigApi.get()).resolves.toEqual(aPaymentConfig());

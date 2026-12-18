@@ -1,8 +1,18 @@
+import { applyProductQuery } from '../../src/modules/products/domain/product-query.js';
+import { countCategories } from './product.fixture.js';
 import { randomUUID } from 'node:crypto';
 import { conflict, DomainError } from '../../src/shared/domain/domain-error.js';
 import { err, ok, Result } from '../../src/shared/domain/result.js';
-import type { Customer, CustomerRepository, NewCustomer } from '../../src/modules/customers/domain/customer.js';
-import type { Delivery, DeliveryRepository, DeliveryStatus } from '../../src/modules/deliveries/domain/delivery.js';
+import type {
+  Customer,
+  CustomerRepository,
+  NewCustomer,
+} from '../../src/modules/customers/domain/customer.js';
+import type {
+  Delivery,
+  DeliveryRepository,
+  DeliveryStatus,
+} from '../../src/modules/deliveries/domain/delivery.js';
 import type { Product } from '../../src/modules/products/domain/product.js';
 import type { ProductRepository } from '../../src/modules/products/domain/product.repository.js';
 import type {
@@ -12,7 +22,10 @@ import type {
   TransactionRepository,
 } from '../../src/modules/transactions/domain/transaction.js';
 
-type StoredTransaction = Omit<Transaction, 'delivery'> & { idempotencyKey: string | null; deliveryId: string };
+type StoredTransaction = Omit<Transaction, 'delivery'> & {
+  idempotencyKey: string | null;
+  deliveryId: string;
+};
 
 /** In-memory adapters sharing state, following the same rules as the SQL adapters. */
 export class InMemoryStore {
@@ -38,12 +51,21 @@ export class InMemoryStore {
   }
 
   async createPending(data: NewPendingTransaction): Promise<Result<Transaction, DomainError>> {
-    const product = this.products.get(data.productId);
-    if (!product || product.stock < data.quantity) return err(conflict('Not enough stock'));
-    this.products.set(product.id, { ...product, stock: product.stock - data.quantity });
+    // All or nothing, like the SQL adapter.
+    const short = data.items.find((item) => (this.products.get(item.productId)?.stock ?? 0) < item.quantity);
+    if (short) return err(conflict(`Not enough stock for ${short.productName}`));
+    for (const item of data.items) {
+      const product = this.products.get(item.productId)!;
+      this.products.set(product.id, { ...product, stock: product.stock - item.quantity });
+    }
 
     const id = randomUUID();
-    const delivery: Delivery = { id: randomUUID(), transactionId: id, status: 'AWAITING_PAYMENT', ...data.delivery };
+    const delivery: Delivery = {
+      id: randomUUID(),
+      transactionId: id,
+      status: 'AWAITING_PAYMENT',
+      ...data.delivery,
+    };
     this.deliveries.set(delivery.id, delivery);
     const { delivery: _ignored, ...rest } = data;
     this.transactions.set(id, {
@@ -73,8 +95,10 @@ export class InMemoryStore {
     if (outcome.status === 'APPROVED') {
       this.setDeliveryStatus(stored.deliveryId, 'PREPARING');
     } else {
-      const product = this.products.get(stored.productId)!;
-      this.products.set(product.id, { ...product, stock: product.stock + stored.quantity });
+      for (const item of stored.items) {
+        const product = this.products.get(item.productId)!;
+        this.products.set(product.id, { ...product, stock: product.stock + item.quantity });
+      }
       this.setDeliveryStatus(stored.deliveryId, 'CANCELLED');
     }
     return this.toTransaction(updated);
@@ -98,8 +122,10 @@ export class InMemoryStore {
   /** One typed view per port (the ports share method names such as findById). */
   get productRepository(): ProductRepository {
     return {
-      findAll: async () => [...this.products.values()],
+      search: async (query) => applyProductQuery([...this.products.values()], query),
       findById: async (id) => this.products.get(id) ?? null,
+      findByIds: async (ids) => ids.flatMap((id) => this.products.get(id) ?? []),
+      countByCategory: async () => countCategories(this.products.values()),
     };
   }
 
@@ -117,6 +143,10 @@ export class InMemoryStore {
         return stored ? this.toTransaction(stored) : null;
       },
       findByIdempotencyKey: (key) => this.findByIdempotencyKey(key),
+      findByReference: async (reference) => {
+        const stored = [...this.transactions.values()].find((t) => t.reference === reference);
+        return stored ? this.toTransaction(stored) : null;
+      },
       createPending: (data) => this.createPending(data),
       attachGatewayTransaction: (id, gatewayId) => this.attachGatewayTransaction(id, gatewayId),
       finalize: (id, outcome) => this.finalize(id, outcome),

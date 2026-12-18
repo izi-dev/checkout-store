@@ -32,29 +32,13 @@ export class InitialSchema1797532800000 implements MigrationInterface {
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {
-    await queryRunner.query(
-      `DROP TABLE "products"`,
-    );
-    await queryRunner.query(
-      `DROP TABLE "customers"`,
-    );
-    await queryRunner.query(
-      `DROP TABLE "deliveries"`,
-    );
-    await queryRunner.query(
-      `DROP TABLE "transactions"`,
-    );
-    await queryRunner.query(
-      `DROP INDEX "public"."IDX_ac0863824b6f3f643fa4ade85a"`,
-    );
-    await queryRunner.query(
-      `ALTER TABLE "deliveries" DROP CONSTRAINT "FK_e7b05ec8e2e60b4c3fea6cbc0bc"`,
-    );
-    await queryRunner.query(
-      `ALTER TABLE "transactions" DROP CONSTRAINT "FK_8d5b2e87f2129081ebacc894f8f"`,
-    );
-    await queryRunner.query(
-      `ALTER TABLE "transactions" DROP CONSTRAINT "FK_6f09843c214f21a462b54b11e8d"`,
-    );
+    await queryRunner.query(`DROP TABLE "products"`);
+    await queryRunner.query(`DROP TABLE "customers"`);
+    await queryRunner.query(`DROP TABLE "deliveries"`);
+    await queryRunner.query(`DROP TABLE "transactions"`);
+    await queryRunner.query(`DROP INDEX "public"."IDX_ac0863824b6f3f643fa4ade85a"`);
+    await queryRunner.query(`ALTER TABLE "deliveries" DROP CONSTRAINT "FK_e7b05ec8e2e60b4c3fea6cbc0bc"`);
+    await queryRunner.query(`ALTER TABLE "transactions" DROP CONSTRAINT "FK_8d5b2e87f2129081ebacc894f8f"`);
+    await queryRunner.query(`ALTER TABLE "transactions" DROP CONSTRAINT "FK_6f09843c214f21a462b54b11e8d"`);
   }
 }

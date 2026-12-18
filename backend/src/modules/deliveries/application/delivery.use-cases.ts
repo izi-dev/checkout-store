@@ -9,7 +9,10 @@ const findDelivery = async (repository: DeliveryRepository, id: string) =>
 
 @Injectable()
 export class GetDeliveryUseCase {
-  constructor(@Inject(DELIVERY_REPOSITORY) private readonly deliveries: DeliveryRepository) {}
+  constructor(
+    @Inject(DELIVERY_REPOSITORY)
+    private readonly deliveries: DeliveryRepository,
+  ) {}
 
   execute(id: string): Promise<Result<Delivery, DomainError>> {
     return findDelivery(this.deliveries, id);
@@ -18,7 +21,10 @@ export class GetDeliveryUseCase {
 
 @Injectable()
 export class UpdateDeliveryStatusUseCase {
-  constructor(@Inject(DELIVERY_REPOSITORY) private readonly deliveries: DeliveryRepository) {}
+  constructor(
+    @Inject(DELIVERY_REPOSITORY)
+    private readonly deliveries: DeliveryRepository,
+  ) {}
 
   async execute(id: string, status: DeliveryStatus): Promise<Result<Delivery, DomainError>> {
     const changed = flatMap(await findDelivery(this.deliveries, id), (delivery) =>

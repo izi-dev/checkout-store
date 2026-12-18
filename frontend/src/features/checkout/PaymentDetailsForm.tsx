@@ -1,7 +1,9 @@
 import { useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Field } from '../../shared/ui/Field';
+import { LockIcon } from '../../shared/ui/icons';
+import { imageUrl } from '../../shared/ui/ProductImage';
 import { formatMoney } from '../../shared/utils/money';
-import type { Product } from '../products/product';
+import type { CartLine } from '../cart/cartSlice';
 import { CardBrandLogo } from './CardBrandLogo';
 import {
   detectBrand,
@@ -13,18 +15,13 @@ import {
   type CardForm,
 } from './cardValidation';
 import type { CardSummary, PaymentDetailsPayload } from './checkoutSlice';
-import {
-  emptyDelivery,
-  hasErrors,
-  validateDelivery,
-  type DeliveryInfo,
-} from './deliveryValidation';
+import { emptyDelivery, hasErrors, validateDelivery, type DeliveryInfo } from './deliveryValidation';
 import type { CardToken } from './payment/cardTokenizer';
 import './PaymentDetailsForm.css';
 
 interface PaymentDetailsFormProps {
-  product: Product;
-  initialQuantity: number;
+  /** What is being bought, shown as a compact reminder. Quantities are changed in the cart. */
+  lines: CartLine[];
   initialDelivery: DeliveryInfo | null;
   initialCard: CardSummary | null;
   onSubmit: (details: PaymentDetailsPayload) => void;
@@ -36,9 +33,35 @@ interface PaymentDetailsFormProps {
 
 type FieldName = keyof CardForm | keyof DeliveryInfo;
 
+const MAX_THUMBNAILS = 4;
+
+function OrderPreview({ lines }: { lines: CartLine[] }) {
+  const units = lines.reduce((sum, line) => sum + line.quantity, 0);
+  const subtotal = lines.reduce((sum, line) => sum + line.priceInCents * line.quantity, 0);
+  const extra = lines.length - MAX_THUMBNAILS;
+  return (
+    <section className="order-preview" aria-label="Tu pedido">
+      <ul className="order-preview__thumbs">
+        {lines.slice(0, MAX_THUMBNAILS).map((line) => (
+          <li key={line.productId}>
+            <img src={imageUrl(line.imageUrl, 112)} alt={line.name} width={56} height={56} decoding="async" />
+            {line.quantity > 1 && <span className="order-preview__qty">{line.quantity}</span>}
+          </li>
+        ))}
+        {extra > 0 && <li className="order-preview__more">+{extra}</li>}
+      </ul>
+      <div className="order-preview__text">
+        <strong>
+          {units} {units === 1 ? 'producto' : 'productos'}
+        </strong>
+        <span>Subtotal {formatMoney(subtotal, lines[0]?.currency ?? 'COP')}</span>
+      </div>
+    </section>
+  );
+}
+
 export function PaymentDetailsForm({
-  product,
-  initialQuantity,
+  lines,
   initialDelivery,
   initialCard,
   onSubmit,
@@ -47,7 +70,6 @@ export function PaymentDetailsForm({
   now,
 }: PaymentDetailsFormProps) {
   const formRef = useRef<HTMLFormElement>(null);
-  const [quantity, setQuantity] = useState(Math.min(initialQuantity, product.stock));
   // Card data lives only in this component's memory: it is never stored or persisted.
   const [card, setCard] = useState<CardForm>({
     number: '',
@@ -68,7 +90,7 @@ export function PaymentDetailsForm({
 
   const errorFor = (name: FieldName): string | undefined =>
     submitted || touched.has(name)
-      ? (cardErrors as Record<string, string>)[name] ?? (deliveryErrors as Record<string, string>)[name]
+      ? ((cardErrors as Record<string, string>)[name] ?? (deliveryErrors as Record<string, string>)[name])
       : undefined;
 
   const touch = (name: FieldName) => () => setTouched((prev) => new Set(prev).add(name));
@@ -109,7 +131,6 @@ export function PaymentDetailsForm({
       return;
     }
     onSubmit({
-      quantity,
       delivery: {
         fullName: delivery.fullName.trim(),
         email: delivery.email.trim(),
@@ -124,39 +145,13 @@ export function PaymentDetailsForm({
 
   return (
     <form ref={formRef} className="payment-form" noValidate onSubmit={handleSubmit}>
-      <section className="payment-form__product" aria-label="Producto">
-        <img src={product.imageUrl} alt="" width={72} height={54} />
-        <div className="payment-form__product-info">
-          <strong>{product.name}</strong>
-          <span>{formatMoney(product.priceInCents * quantity, product.currency)}</span>
-        </div>
-        <div className="quantity" role="group" aria-label="Cantidad">
-          <button
-            type="button"
-            className="quantity__button"
-            aria-label="Disminuir cantidad"
-            disabled={quantity <= 1}
-            onClick={() => setQuantity((q) => q - 1)}
-          >
-            −
-          </button>
-          <output className="quantity__value" aria-live="polite">
-            {quantity}
-          </output>
-          <button
-            type="button"
-            className="quantity__button"
-            aria-label="Aumentar cantidad"
-            disabled={quantity >= product.stock}
-            onClick={() => setQuantity((q) => q + 1)}
-          >
-            +
-          </button>
-        </div>
-      </section>
+      <OrderPreview lines={lines} />
 
       <fieldset className="payment-form__group">
         <legend>Tarjeta de crédito</legend>
+        <p className="payment-form__secure">
+          <LockIcon size={16} /> Tus datos viajan cifrados directo a la pasarela. No los guardamos.
+        </p>
         {useSavedCard && initialCard ? (
           <div className="saved-card">
             <CardBrandLogo brand={initialCard.brand} />
@@ -170,49 +165,49 @@ export function PaymentDetailsForm({
           </div>
         ) : (
           <>
-          <Field
-            label="Número de tarjeta"
-            inputMode="numeric"
-            autoComplete="cc-number"
-            placeholder="4242 4242 4242 4242"
-            value={card.number}
-            onChange={updateCard('number', formatCardNumber)}
-            onBlur={touch('number')}
-            error={errorFor('number')}
-            adornment={<CardBrandLogo brand={brand} />}
-          />
-          <Field
-            label="Nombre en la tarjeta"
-            autoComplete="cc-name"
-            value={card.holderName}
-            onChange={updateCard('holderName')}
-            onBlur={touch('holderName')}
-            error={errorFor('holderName')}
-          />
-          <div className="payment-form__row">
             <Field
-              label="Vence (MM/AA)"
+              label="Número de tarjeta"
               inputMode="numeric"
-              autoComplete="cc-exp"
-              placeholder="12/28"
-              value={card.expiry}
-              onChange={updateCard('expiry', formatExpiry)}
-              onBlur={touch('expiry')}
-              error={errorFor('expiry')}
+              autoComplete="cc-number"
+              placeholder="4242 4242 4242 4242"
+              value={card.number}
+              onChange={updateCard('number', formatCardNumber)}
+              onBlur={touch('number')}
+              error={errorFor('number')}
+              adornment={<CardBrandLogo brand={brand} />}
             />
             <Field
-              label="CVC"
-              inputMode="numeric"
-              autoComplete="cc-csc"
-              type="password"
-              maxLength={3}
-              placeholder="123"
-              value={card.cvc}
-              onChange={updateCard('cvc', (v) => onlyDigits(v).slice(0, 3))}
-              onBlur={touch('cvc')}
-              error={errorFor('cvc')}
+              label="Nombre en la tarjeta"
+              autoComplete="cc-name"
+              value={card.holderName}
+              onChange={updateCard('holderName')}
+              onBlur={touch('holderName')}
+              error={errorFor('holderName')}
             />
-          </div>
+            <div className="payment-form__row">
+              <Field
+                label="Vence (MM/AA)"
+                inputMode="numeric"
+                autoComplete="cc-exp"
+                placeholder="12/28"
+                value={card.expiry}
+                onChange={updateCard('expiry', formatExpiry)}
+                onBlur={touch('expiry')}
+                error={errorFor('expiry')}
+              />
+              <Field
+                label="CVC"
+                inputMode="numeric"
+                autoComplete="cc-csc"
+                type="password"
+                maxLength={3}
+                placeholder="123"
+                value={card.cvc}
+                onChange={updateCard('cvc', (v) => onlyDigits(v).slice(0, 3))}
+                onBlur={touch('cvc')}
+                error={errorFor('cvc')}
+              />
+            </div>
           </>
         )}
       </fieldset>
@@ -286,8 +281,8 @@ export function PaymentDetailsForm({
         <button type="button" className="button button--ghost" onClick={onCancel}>
           Cancelar
         </button>
-        <button type="submit" className="button" disabled={submitting}>
-          {submitting ? 'Validando…' : 'Continuar'}
+        <button type="submit" className="button button--lg" disabled={submitting}>
+          {submitting ? 'Validando tarjeta…' : 'Revisar pedido'}
         </button>
       </div>
     </form>

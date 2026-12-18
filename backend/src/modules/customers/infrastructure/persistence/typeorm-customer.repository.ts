@@ -4,12 +4,18 @@ import { Repository } from 'typeorm';
 import type { Customer, CustomerRepository, NewCustomer } from '../../domain/customer.js';
 import { CustomerOrmEntity } from './customer.orm-entity.js';
 
-const toDomain = ({ id, fullName, email, phone }: CustomerOrmEntity): Customer => ({ id, fullName, email, phone });
+const toDomain = ({ id, fullName, email, phone }: CustomerOrmEntity): Customer => ({
+  id,
+  fullName,
+  email,
+  phone,
+});
 
 @Injectable()
 export class TypeOrmCustomerRepository implements CustomerRepository {
   constructor(
-    @InjectRepository(CustomerOrmEntity) private readonly repository: Repository<CustomerOrmEntity>,
+    @InjectRepository(CustomerOrmEntity)
+    private readonly repository: Repository<CustomerOrmEntity>,
   ) {}
 
   async upsertByEmail(customer: NewCustomer): Promise<Customer> {

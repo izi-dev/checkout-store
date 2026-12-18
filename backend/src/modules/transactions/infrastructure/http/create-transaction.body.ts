@@ -1,17 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
-import {
-  Equals,
-  IsEmail,
-  IsInt,
-  IsString,
-  IsUUID,
-  Length,
-  Matches,
-  Max,
-  Min,
-  ValidateNested,
-} from 'class-validator';
+import { Equals, IsEmail, IsString, Length, Matches, ValidateNested } from 'class-validator';
+import { OrderItemsBody } from '../../../quotes/infrastructure/http/order-items.body.js';
 
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 
@@ -57,17 +47,7 @@ export class DeliveryBody {
  * No amounts here on purpose: the API prices the order itself.
  * No card data either: only the token created in the browser.
  */
-export class CreateTransactionBody {
-  @ApiProperty({ format: 'uuid' })
-  @IsUUID('4')
-  productId: string;
-
-  @ApiProperty({ minimum: 1, maximum: 100 })
-  @IsInt()
-  @Min(1)
-  @Max(100)
-  quantity: number;
-
+export class CreateTransactionBody extends OrderItemsBody {
   @ApiProperty({ type: CustomerBody })
   @ValidateNested()
   @Type(() => CustomerBody)

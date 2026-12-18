@@ -7,34 +7,31 @@ import {
   initialCheckoutState,
   paymentDetailsEditRequested,
   paymentDetailsSubmitted,
+  paymentStarted,
+  paymentSubmitted,
 } from './checkoutSlice';
 
 describe('checkoutSlice', () => {
-  const details = { quantity: 2, delivery: aDelivery(), card: aCardSummary() };
+  const details = { delivery: aDelivery(), card: aCardSummary() };
 
-  it('starts the checkout for a product', () => {
-    expect(checkoutReducer(initialCheckoutState, checkoutStarted('p-1'))).toEqual({
+  it('starts the checkout from the cart', () => {
+    expect(checkoutReducer(initialCheckoutState, checkoutStarted())).toEqual({
       ...initialCheckoutState,
       step: 'details',
-      productId: 'p-1',
     });
   });
 
-  it('keeps quantity and card when reopening the same product, resets them for another', () => {
+  it('keeps delivery and card when the checkout is reopened', () => {
     const submitted = checkoutReducer(
-      checkoutReducer(initialCheckoutState, checkoutStarted('p-1')),
+      checkoutReducer(initialCheckoutState, checkoutStarted()),
       paymentDetailsSubmitted(details),
     );
-
-    const same = checkoutReducer(submitted, checkoutStarted('p-1'));
-    expect(same).toMatchObject({ quantity: 2, card: details.card, delivery: details.delivery });
-
-    const other = checkoutReducer(submitted, checkoutStarted('p-2'));
-    expect(other).toMatchObject({ productId: 'p-2', quantity: 1, card: null, delivery: details.delivery });
+    const reopened = checkoutReducer(checkoutReducer(submitted, checkoutCancelled()), checkoutStarted());
+    expect(reopened).toMatchObject({ step: 'details', card: details.card, delivery: details.delivery });
   });
 
   it('moves between steps', () => {
-    let state = checkoutReducer(initialCheckoutState, checkoutStarted('p-1'));
+    let state = checkoutReducer(initialCheckoutState, checkoutStarted());
     state = checkoutReducer(state, paymentDetailsSubmitted(details));
     expect(state.step).toBe('summary');
     state = checkoutReducer(state, paymentDetailsEditRequested());
@@ -42,5 +39,13 @@ describe('checkoutSlice', () => {
     state = checkoutReducer(state, checkoutCancelled());
     expect(state.step).toBe('product');
     expect(checkoutReducer(state, checkoutReset())).toEqual(initialCheckoutState);
+  });
+
+  it('keeps the first idempotency key of a payment attempt', () => {
+    let state = checkoutReducer(initialCheckoutState, paymentStarted('key-1'));
+    state = checkoutReducer(state, paymentStarted('key-2'));
+    expect(state.idempotencyKey).toBe('key-1');
+    state = checkoutReducer(state, paymentSubmitted('tx-1'));
+    expect(state).toMatchObject({ step: 'status', transactionId: 'tx-1' });
   });
 });

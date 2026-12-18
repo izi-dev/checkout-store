@@ -9,10 +9,7 @@ import { QuotesController } from './infrastructure/http/quotes.controller.js';
 @Module({
   imports: [ProductsModule],
   controllers: [QuotesController],
-  providers: [
-    GetQuoteUseCase,
-    { provide: FEE_POLICY, inject: [ConfigService], useFactory: buildFeePolicy },
-  ],
+  providers: [GetQuoteUseCase, { provide: FEE_POLICY, inject: [ConfigService], useFactory: buildFeePolicy }],
   exports: [FEE_POLICY],
 })
 export class QuotesModule {}

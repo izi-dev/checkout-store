@@ -1,4 +1,4 @@
-import { Controller, Get, Query } from '@nestjs/common';
+import { Body, Controller, HttpCode, Post } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiConflictResponse,
@@ -9,7 +9,7 @@ import {
 import { map } from '../../../../shared/domain/result.js';
 import { unwrapOrThrow } from '../../../../shared/infrastructure/http/result-to-http.js';
 import { GetQuoteUseCase } from '../../application/get-quote.use-case.js';
-import { GetQuoteQuery } from './get-quote.query.js';
+import { OrderItemsBody } from './order-items.body.js';
 import { QuoteResponse } from './quote.response.js';
 
 @ApiTags('quotes')
@@ -17,14 +17,14 @@ import { QuoteResponse } from './quote.response.js';
 export class QuotesController {
   constructor(private readonly getQuote: GetQuoteUseCase) {}
 
-  /** Read-only and idempotent, so it is a GET: the payment summary uses it. */
-  @Get()
+  /** Prices the cart. A POST because the cart is a body, but it is safe: it changes nothing. */
+  @Post()
+  @HttpCode(200)
   @ApiOkResponse({ type: QuoteResponse })
-  @ApiBadRequestResponse({ description: 'Invalid productId or quantity' })
-  @ApiNotFoundResponse({ description: 'Product not found' })
+  @ApiBadRequestResponse({ description: 'Invalid items' })
+  @ApiNotFoundResponse({ description: 'A product does not exist' })
   @ApiConflictResponse({ description: 'Not enough stock' })
-  async quote(@Query() query: GetQuoteQuery): Promise<QuoteResponse> {
-    const result = await this.getQuote.execute(query);
-    return unwrapOrThrow(map(result, QuoteResponse.from));
+  async quote(@Body() body: OrderItemsBody): Promise<QuoteResponse> {
+    return unwrapOrThrow(map(await this.getQuote.execute(body.items), QuoteResponse.from));
   }
 }

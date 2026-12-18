@@ -74,7 +74,9 @@ describe('buildPaymentGatewayConfig', () => {
       integritySecret: 'int',
       timeoutMs: 10_000,
     });
-    expect(buildPaymentGatewayConfig(new ConfigService({ ...env, PAYMENT_TIMEOUT_MS: '500' })).timeoutMs).toBe(500);
+    expect(
+      buildPaymentGatewayConfig(new ConfigService({ ...env, PAYMENT_TIMEOUT_MS: '500' })).timeoutMs,
+    ).toBe(500);
   });
 
   it('requires every key', () => {

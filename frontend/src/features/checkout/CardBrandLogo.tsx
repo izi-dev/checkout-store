@@ -10,7 +10,16 @@ export function CardBrandLogo({ brand }: CardBrandLogoProps) {
     return (
       <svg className="card-brand" viewBox="0 0 48 32" role="img" aria-label="VISA">
         <rect width="48" height="32" rx="4" fill="#1a1f71" />
-        <text x="24" y="21" textAnchor="middle" fill="#fff" fontSize="13" fontStyle="italic" fontWeight="800" fontFamily="Arial, sans-serif">
+        <text
+          x="24"
+          y="21"
+          textAnchor="middle"
+          fill="#fff"
+          fontSize="13"
+          fontStyle="italic"
+          fontWeight="800"
+          fontFamily="Arial, sans-serif"
+        >
           VISA
         </text>
       </svg>

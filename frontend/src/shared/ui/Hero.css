@@ -1,0 +1,134 @@
+.hero {
+  display: grid;
+  gap: 28px;
+  padding-top: clamp(24px, 5vw, 56px);
+}
+
+.hero__content {
+  display: grid;
+  gap: 16px;
+  align-content: center;
+  animation: rise 0.8s var(--ease-out) both;
+}
+
+.hero__title {
+  font-size: clamp(2.5rem, 7.5vw, 4.75rem);
+  font-weight: 680;
+  letter-spacing: -0.045em;
+  line-height: 0.98;
+}
+
+.hero__text {
+  max-width: 34rem;
+  font-size: clamp(1rem, 1.6vw, 1.1875rem);
+  color: var(--muted);
+}
+
+.hero__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.hero__media {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  animation: rise 0.9s 0.1s var(--ease-out) both;
+}
+
+.hero__media .product-image {
+  aspect-ratio: 4 / 3 !important;
+}
+
+.hero__tag {
+  position: absolute;
+  left: 16px;
+  bottom: 16px;
+  display: grid;
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  background: rgb(255 255 255 / 0.9);
+  backdrop-filter: blur(8px);
+  box-shadow: var(--shadow);
+  font-size: 0.8125rem;
+}
+
+.hero__tag span {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+}
+
+@media (min-width: 900px) {
+  .hero {
+    grid-template-columns: 1fr 1.05fr;
+    gap: 56px;
+  }
+
+  .hero__media .product-image {
+    aspect-ratio: 5 / 4 !important;
+  }
+}
+
+/* ───────────── Perks strip ───────────── */
+.perks {
+  display: grid;
+  gap: 0;
+  margin-top: 40px;
+  margin-bottom: 0;
+  list-style: none;
+}
+
+.perks__item {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 0;
+  border-top: 1px solid var(--line);
+}
+
+.perks__icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--surface);
+}
+
+.perks__item div {
+  display: grid;
+}
+
+.perks__item strong {
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.perks__item span {
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+
+@media (min-width: 720px) {
+  .perks {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 24px;
+  }
+
+  .perks__item {
+    padding: 20px 0 0;
+  }
+}

@@ -1,3 +1,5 @@
+import type { OrderItem, QuoteLine } from '../quote';
+
 export type TransactionStatus = 'PENDING' | 'APPROVED' | 'DECLINED' | 'VOIDED' | 'ERROR';
 
 export interface TransactionView {
@@ -5,8 +7,7 @@ export interface TransactionView {
   reference: string;
   status: TransactionStatus;
   statusMessage: string | null;
-  productId: string;
-  quantity: number;
+  items: QuoteLine[];
   currency: string;
   productAmountInCents: number;
   baseFeeInCents: number;
@@ -17,8 +18,7 @@ export interface TransactionView {
 }
 
 export interface CreateTransactionRequest {
-  productId: string;
-  quantity: number;
+  items: OrderItem[];
   customer: { fullName: string; email: string; phone: string };
   delivery: { address: string; city: string; region: string };
   cardToken: string;

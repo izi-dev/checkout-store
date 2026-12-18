@@ -2,7 +2,7 @@ import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
 import type { CardBrand } from './cardValidation';
 import type { DeliveryInfo } from './deliveryValidation';
 
-/** 1. product → 2. details (card + delivery) → 3. summary → 4. status → back to 1. */
+/** 1. catalogue + cart → 2. details (card + delivery) → 3. summary → 4. status → back to 1. */
 export type CheckoutStep = 'product' | 'details' | 'summary' | 'status';
 
 export const CHECKOUT_STEPS: readonly CheckoutStep[] = ['product', 'details', 'summary', 'status'];
@@ -20,8 +20,6 @@ export interface CardSummary {
 
 export interface CheckoutState {
   step: CheckoutStep;
-  productId: string | null;
-  quantity: number;
   delivery: DeliveryInfo | null;
   card: CardSummary | null;
   /** Generated before paying and kept until the checkout ends: retries never charge twice. */
@@ -31,8 +29,6 @@ export interface CheckoutState {
 
 export const initialCheckoutState: CheckoutState = {
   step: 'product',
-  productId: null,
-  quantity: 1,
   delivery: null,
   card: null,
   idempotencyKey: null,
@@ -40,7 +36,6 @@ export const initialCheckoutState: CheckoutState = {
 };
 
 export interface PaymentDetailsPayload {
-  quantity: number;
   delivery: DeliveryInfo;
   card: CardSummary;
 }
@@ -49,19 +44,14 @@ const checkoutSlice = createSlice({
   name: 'checkout',
   initialState: initialCheckoutState,
   reducers: {
-    checkoutStarted(state, action: PayloadAction<string>) {
-      if (state.productId !== action.payload) {
-        state.quantity = 1;
-        state.card = null;
-      }
-      state.productId = action.payload;
+    /** "Ir a pagar" in the cart. Delivery and card token are kept for a second purchase. */
+    checkoutStarted(state) {
       state.step = 'details';
     },
     checkoutCancelled(state) {
       state.step = 'product';
     },
     paymentDetailsSubmitted(state, action: PayloadAction<PaymentDetailsPayload>) {
-      state.quantity = action.payload.quantity;
       state.delivery = action.payload.delivery;
       state.card = action.payload.card;
       state.idempotencyKey = null;

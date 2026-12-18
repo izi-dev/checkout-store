@@ -17,7 +17,10 @@ const aDelivery = (overrides: Partial<Delivery> = {}): Delivery => ({
 
 describe('changeDeliveryStatus', () => {
   it('allows PREPARING → SHIPPED → DELIVERED', () => {
-    expect(changeDeliveryStatus(aDelivery(), 'SHIPPED')).toMatchObject({ ok: true, value: { status: 'SHIPPED' } });
+    expect(changeDeliveryStatus(aDelivery(), 'SHIPPED')).toMatchObject({
+      ok: true,
+      value: { status: 'SHIPPED' },
+    });
     expect(changeDeliveryStatus(aDelivery({ status: 'SHIPPED' }), 'DELIVERED')).toMatchObject({ ok: true });
   });
 
@@ -53,9 +56,18 @@ describe('delivery use cases', () => {
 
   it('persists valid transitions only', async () => {
     const { update, store } = setup();
-    await expect(update.execute('d-1', 'SHIPPED')).resolves.toMatchObject({ ok: true, value: { status: 'SHIPPED' } });
+    await expect(update.execute('d-1', 'SHIPPED')).resolves.toMatchObject({
+      ok: true,
+      value: { status: 'SHIPPED' },
+    });
     expect(store.deliveries.get('d-1')!.status).toBe('SHIPPED');
-    await expect(update.execute('d-1', 'SHIPPED')).resolves.toMatchObject({ ok: false, error: { kind: 'VALIDATION' } });
-    await expect(update.execute('x', 'SHIPPED')).resolves.toMatchObject({ ok: false, error: { kind: 'NOT_FOUND' } });
+    await expect(update.execute('d-1', 'SHIPPED')).resolves.toMatchObject({
+      ok: false,
+      error: { kind: 'VALIDATION' },
+    });
+    await expect(update.execute('x', 'SHIPPED')).resolves.toMatchObject({
+      ok: false,
+      error: { kind: 'NOT_FOUND' },
+    });
   });
 });

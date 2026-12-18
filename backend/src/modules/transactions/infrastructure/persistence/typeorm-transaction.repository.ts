@@ -9,6 +9,7 @@ import type {
   NewPendingTransaction,
   PaymentOutcome,
   Transaction,
+  TransactionItem,
   TransactionRepository,
 } from '../../domain/transaction.js';
 import { TransactionOrmEntity } from './transaction.orm-entity.js';
@@ -18,9 +19,16 @@ const toDomain = (row: TransactionOrmEntity): Transaction => ({
   reference: row.reference,
   status: row.status,
   statusMessage: row.statusMessage,
-  productId: row.productId,
   customerId: row.customerId,
-  quantity: row.quantity,
+  items: [...row.items]
+    .sort((a, b) => a.productName.localeCompare(b.productName))
+    .map((item) => ({
+      productId: item.productId,
+      productName: item.productName,
+      quantity: item.quantity,
+      unitPriceInCents: item.unitPriceInCents,
+      amountInCents: item.amountInCents,
+    })),
   currency: row.currency,
   productAmountInCents: row.productAmountInCents,
   baseFeeInCents: row.baseFeeInCents,
@@ -30,6 +38,17 @@ const toDomain = (row: TransactionOrmEntity): Transaction => ({
   delivery: { id: row.delivery.id, status: row.delivery.status },
   createdAt: row.createdAt,
 });
+
+/** Thrown inside the DB transaction to roll back every reservation made so far. */
+class OutOfStock extends Error {
+  constructor(readonly productName: string) {
+    super(`Not enough stock for ${productName}`);
+  }
+}
+
+/** Same order for every request, so two carts with the same products never deadlock. */
+const byProductId = (items: readonly TransactionItem[]) =>
+  [...items].sort((a, b) => a.productId.localeCompare(b.productId));
 
 /** Unit of work for the checkout: transaction, stock reservation and delivery change together. */
 @Injectable()
@@ -44,27 +63,49 @@ export class TypeOrmTransactionRepository implements TransactionRepository {
     return this.findOne(this.dataSource.manager, { idempotencyKey: key });
   }
 
-  createPending(data: NewPendingTransaction): Promise<Result<Transaction, DomainError>> {
-    return this.dataSource.transaction(async (manager) => {
-      // Atomic reservation: never sells more units than available, even under concurrency.
-      const reserved = await manager
-        .createQueryBuilder()
-        .update(ProductOrmEntity)
-        .set({ stock: () => 'stock - :quantity' })
-        .where('id = :productId AND stock >= :quantity')
-        .setParameters({ productId: data.productId, quantity: data.quantity })
-        .execute();
-      if (reserved.affected !== 1) return err(conflict('Not enough stock for this order'));
+  findByReference(reference: string): Promise<Transaction | null> {
+    return this.findOne(this.dataSource.manager, { reference });
+  }
 
-      const { delivery, ...transaction } = data;
-      const saved = await manager.save(
-        manager.create(TransactionOrmEntity, { ...transaction, status: 'PENDING', statusMessage: null }),
+  async createPending(data: NewPendingTransaction): Promise<Result<Transaction, DomainError>> {
+    try {
+      return ok(
+        await this.dataSource.transaction(async (manager) => {
+          // Atomic reservation per line: never sells more units than available, even under concurrency.
+          for (const item of byProductId(data.items)) {
+            const reserved = await manager
+              .createQueryBuilder()
+              .update(ProductOrmEntity)
+              .set({ stock: () => 'stock - :quantity' })
+              .where('id = :productId AND stock >= :quantity')
+              .setParameters({ productId: item.productId, quantity: item.quantity })
+              .execute();
+            if (reserved.affected !== 1) throw new OutOfStock(item.productName);
+          }
+
+          const { delivery, items, ...transaction } = data;
+          const saved = await manager.save(
+            manager.create(TransactionOrmEntity, {
+              ...transaction,
+              status: 'PENDING',
+              statusMessage: null,
+              items: items.map((item) => ({ ...item })),
+            }),
+          );
+          await manager.save(
+            manager.create(DeliveryOrmEntity, {
+              ...delivery,
+              transactionId: saved.id,
+              status: 'AWAITING_PAYMENT',
+            }),
+          );
+          return (await this.findOne(manager, { id: saved.id }))!;
+        }),
       );
-      await manager.save(
-        manager.create(DeliveryOrmEntity, { ...delivery, transactionId: saved.id, status: 'AWAITING_PAYMENT' }),
-      );
-      return ok((await this.findOne(manager, { id: saved.id }))!);
-    });
+    } catch (error) {
+      if (error instanceof OutOfStock) return err(conflict(error.message));
+      throw error;
+    }
   }
 
   async attachGatewayTransaction(id: string, gatewayTransactionId: string): Promise<Transaction> {
@@ -88,7 +129,9 @@ export class TypeOrmTransactionRepository implements TransactionRepository {
       if (outcome.status === 'APPROVED') {
         await manager.update(DeliveryOrmEntity, { transactionId: id }, { status: 'PREPARING' });
       } else {
-        await manager.increment(ProductOrmEntity, { id: transaction.productId }, 'stock', transaction.quantity);
+        for (const item of byProductId(transaction.items)) {
+          await manager.increment(ProductOrmEntity, { id: item.productId }, 'stock', item.quantity);
+        }
         await manager.update(DeliveryOrmEntity, { transactionId: id }, { status: 'CANCELLED' });
       }
       return (await this.findOne(manager, { id }))!;
@@ -97,9 +140,12 @@ export class TypeOrmTransactionRepository implements TransactionRepository {
 
   private async findOne(
     manager: EntityManager,
-    where: { id: string } | { idempotencyKey: string },
+    where: { id: string } | { idempotencyKey: string } | { reference: string },
   ): Promise<Transaction | null> {
-    const row = await manager.findOne(TransactionOrmEntity, { where, relations: { delivery: true } });
+    const row = await manager.findOne(TransactionOrmEntity, {
+      where,
+      relations: { delivery: true, items: true },
+    });
     return row ? toDomain(row) : null;
   }
 }

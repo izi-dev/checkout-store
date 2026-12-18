@@ -1,12 +1,12 @@
 import { combineReducers, configureStore } from '@reduxjs/toolkit';
+import { cartReducer } from '../features/cart/cartSlice';
 import { checkoutReducer } from '../features/checkout/checkoutSlice';
 import { paymentConfigReducer } from '../features/checkout/payment/paymentConfig';
 import { quoteReducer } from '../features/checkout/quoteSlice';
 import { transactionReducer } from '../features/checkout/transaction/transactionSlice';
-import { productsReducer } from '../features/products/productsSlice';
 
 const rootReducer = combineReducers({
-  products: productsReducer,
+  cart: cartReducer,
   checkout: checkoutReducer,
   quote: quoteReducer,
   paymentConfig: paymentConfigReducer,

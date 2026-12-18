@@ -21,12 +21,9 @@ describe('detectBrand', () => {
     expect(detectBrand(number)).toBe(brand);
   });
 
-  it.each(['', '3782 8224 6310 005', '6011', '222', '2721000000000000'])(
-    'returns null for %p',
-    (number) => {
-      expect(detectBrand(number)).toBeNull();
-    },
-  );
+  it.each(['', '3782 8224 6310 005', '6011', '222', '2721000000000000'])('returns null for %p', (number) => {
+    expect(detectBrand(number)).toBeNull();
+  });
 });
 
 describe('isLuhnValid', () => {

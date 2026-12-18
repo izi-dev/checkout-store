@@ -2,6 +2,7 @@ import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
 import type { RootState } from '../../../app/store';
 import { HttpError } from '../../../shared/http/httpClient';
 import { newId } from '../../../shared/utils/id';
+import { selectOrderItems } from '../../cart/cartSlice';
 import { checkoutReset, paymentStarted, paymentSubmitted } from '../checkoutSlice';
 import type { TransactionView } from './transaction';
 import { transactionApi } from './transactionApi';
@@ -40,7 +41,8 @@ export const payOrder = createAsyncThunk<
   { state: RootState; rejectValue: RequestError }
 >('transaction/pay', async (_, { getState, dispatch, rejectWithValue }) => {
   const { checkout } = getState();
-  if (!checkout.productId || !checkout.card || !checkout.delivery) {
+  const items = selectOrderItems(getState());
+  if (items.length === 0 || !checkout.card || !checkout.delivery) {
     return rejectWithValue({ status: null, message: 'Checkout incomplete' });
   }
 
@@ -51,8 +53,7 @@ export const payOrder = createAsyncThunk<
   try {
     const transaction = await transactionApi.create(
       {
-        productId: checkout.productId,
-        quantity: checkout.quantity,
+        items,
         customer: { fullName: delivery.fullName, email: delivery.email, phone: delivery.phone },
         delivery: { address: delivery.address, city: delivery.city, region: delivery.region },
         cardToken: checkout.card.token,

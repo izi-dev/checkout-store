@@ -14,9 +14,7 @@ async function bootstrap(): Promise<void> {
     methods: ['GET', 'POST', 'PATCH'],
   });
   app.setGlobalPrefix('api');
-  app.useGlobalPipes(
-    new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),
-  );
+  app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
   app.enableShutdownHooks();
 
   const swaggerConfig = new DocumentBuilder()

@@ -9,7 +9,9 @@ export class AdminKeyGuard implements CanActivate {
 
   canActivate(context: ExecutionContext): boolean {
     const expected = this.config.get<string>('ADMIN_API_KEY');
-    const provided = context.switchToHttp().getRequest<{ headers: Record<string, unknown> }>().headers['x-admin-key'];
+    const provided = context.switchToHttp().getRequest<{ headers: Record<string, unknown> }>().headers[
+      'x-admin-key'
+    ];
     if (!expected || typeof provided !== 'string') throw new UnauthorizedException();
 
     const a = Buffer.from(provided);

@@ -1,16 +1,12 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { DomainError, notFound } from '../../../shared/domain/domain-error.js';
-import { flatMap, fromNullable, Result } from '../../../shared/domain/result.js';
+import { DomainError } from '../../../shared/domain/domain-error.js';
+import { Result } from '../../../shared/domain/result.js';
 import type { ProductRepository } from '../../products/domain/product.repository.js';
 import { PRODUCT_REPOSITORY } from '../../products/domain/product.repository.js';
-import type { FeePolicy, Quote } from '../domain/quote.js';
+import type { FeePolicy, OrderLineRequest, Quote } from '../domain/quote.js';
 import { calculateQuote, FEE_POLICY } from '../domain/quote.js';
 
-export interface GetQuoteCommand {
-  productId: string;
-  quantity: number;
-}
-
+/** Prices a cart: products, stock and fees, all from the server. */
 @Injectable()
 export class GetQuoteUseCase {
   constructor(
@@ -18,11 +14,8 @@ export class GetQuoteUseCase {
     @Inject(FEE_POLICY) private readonly fees: FeePolicy,
   ) {}
 
-  async execute({ productId, quantity }: GetQuoteCommand): Promise<Result<Quote, DomainError>> {
-    const product = await this.products.findById(productId);
-    return flatMap(
-      fromNullable(product, () => notFound(`Product ${productId} not found`)),
-      (found) => calculateQuote(found, quantity, this.fees),
-    );
+  async execute(items: readonly OrderLineRequest[]): Promise<Result<Quote, DomainError>> {
+    const products = await this.products.findByIds([...new Set(items.map((item) => item.productId))]);
+    return calculateQuote(products, items, this.fees);
   }
 }

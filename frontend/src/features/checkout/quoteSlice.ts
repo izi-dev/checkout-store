@@ -1,13 +1,10 @@
 import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
 import { HttpError } from '../../shared/http/httpClient';
-import type { LoadStatus } from '../products/productsSlice';
-import type { Quote } from './quote';
+import type { LoadStatus } from '../../shared/types/loadStatus';
+import type { OrderItem, Quote } from './quote';
 import { quoteApi } from './quoteApi';
 
-export interface QuoteRequest {
-  productId: string;
-  quantity: number;
-}
+export type QuoteRequest = readonly OrderItem[];
 
 export interface QuoteError {
   status: number | null;
@@ -18,19 +15,23 @@ export interface QuoteState {
   data: Quote | null;
   status: LoadStatus;
   error: QuoteError | null;
-  /** Which productId:quantity the data/status belong to. */
+  /** Which cart (ids and quantities) the data/status belong to. */
   key: string | null;
 }
 
 export const initialQuoteState: QuoteState = { data: null, status: 'idle', error: null, key: null };
 
-export const quoteKey = ({ productId, quantity }: QuoteRequest): string => `${productId}:${quantity}`;
+export const quoteKey = (items: QuoteRequest): string =>
+  items
+    .map(({ productId, quantity }) => `${productId}:${quantity}`)
+    .sort()
+    .join(',');
 
 export const loadQuote = createAsyncThunk<Quote, QuoteRequest, { rejectValue: QuoteError }>(
   'quote/load',
-  async ({ productId, quantity }, { rejectWithValue }) => {
+  async (items, { rejectWithValue }) => {
     try {
-      return await quoteApi.get(productId, quantity);
+      return await quoteApi.get(items);
     } catch (error) {
       return rejectWithValue({
         status: error instanceof HttpError ? error.status : null,

@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { aCardSummary, aDelivery, aProduct } from '../../../test/fixtures';
+import { aCardSummary, aCartLine, aDelivery } from '../../../test/fixtures';
 import { TokenizationError } from './payment/cardTokenizer';
 import { PaymentDetailsForm } from './PaymentDetailsForm';
 
@@ -12,8 +12,7 @@ const setup = (props: Partial<React.ComponentProps<typeof PaymentDetailsForm>> =
   const tokenize = jest.fn().mockResolvedValue({ token: 'tok_test_4242', brand: 'VISA', last4: '4242' });
   render(
     <PaymentDetailsForm
-      product={aProduct({ stock: 3 })}
-      initialQuantity={1}
+      lines={[aCartLine({ quantity: 2 })]}
       initialDelivery={null}
       initialCard={null}
       onSubmit={onSubmit}
@@ -76,24 +75,19 @@ describe('PaymentDetailsForm', () => {
 
   it('blocks submit with errors and focuses the first invalid field', async () => {
     const { user, onSubmit } = setup();
-    await user.click(screen.getByRole('button', { name: 'Continuar' }));
+    await user.click(screen.getByRole('button', { name: 'Revisar pedido' }));
     expect(onSubmit).not.toHaveBeenCalled();
     expect(screen.getByText('Escribe tu nombre completo')).toBeInTheDocument();
     expect(screen.getByLabelText('Número de tarjeta')).toHaveFocus();
   });
 
-  it('tokenizes the card and submits quantity, normalized delivery and only a card summary', async () => {
+  it('tokenizes the card and submits normalized delivery and only a card summary', async () => {
     const { user, onSubmit, tokenize } = setup();
-    await user.click(screen.getByRole('button', { name: 'Aumentar cantidad' }));
     await fillCard(user);
     await fillDelivery(user);
-    await user.click(screen.getByRole('button', { name: 'Continuar' }));
+    await user.click(screen.getByRole('button', { name: 'Revisar pedido' }));
 
-    expect(onSubmit).toHaveBeenCalledWith({
-      quantity: 2,
-      delivery: aDelivery(),
-      card: aCardSummary(),
-    });
+    expect(onSubmit).toHaveBeenCalledWith({ delivery: aDelivery(), card: aCardSummary() });
     expect(JSON.stringify(onSubmit.mock.calls[0][0])).not.toContain('4242424242424242');
     expect(tokenize).toHaveBeenCalledWith(
       { number: '4242 4242 4242 4242', holderName: 'Ana Pérez', expiry: '12/28', cvc: '123' },
@@ -106,11 +100,11 @@ describe('PaymentDetailsForm', () => {
     tokenize.mockRejectedValueOnce(new TokenizationError('La pasarela rechazó la tarjeta.'));
     await fillCard(user);
     await fillDelivery(user);
-    await user.click(screen.getByRole('button', { name: 'Continuar' }));
+    await user.click(screen.getByRole('button', { name: 'Revisar pedido' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('La pasarela rechazó la tarjeta.');
     expect(onSubmit).not.toHaveBeenCalled();
 
-    await user.click(screen.getByRole('button', { name: 'Continuar' }));
+    await user.click(screen.getByRole('button', { name: 'Revisar pedido' }));
     expect(onSubmit).toHaveBeenCalledTimes(1);
   });
 
@@ -119,7 +113,7 @@ describe('PaymentDetailsForm', () => {
     tokenize.mockRejectedValueOnce('boom');
     await fillCard(user);
     await fillDelivery(user);
-    await user.click(screen.getByRole('button', { name: 'Continuar' }));
+    await user.click(screen.getByRole('button', { name: 'Revisar pedido' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('No pudimos validar la tarjeta');
   });
 
@@ -127,35 +121,36 @@ describe('PaymentDetailsForm', () => {
     const { user, onSubmit, tokenize } = setup({ initialDelivery: aDelivery(), initialCard: aCardSummary() });
     expect(screen.getByText('•••• 4242')).toBeInTheDocument();
     expect(screen.queryByLabelText('Número de tarjeta')).not.toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Continuar' }));
+    await user.click(screen.getByRole('button', { name: 'Revisar pedido' }));
     expect(tokenize).not.toHaveBeenCalled();
-    expect(onSubmit).toHaveBeenCalledWith({ quantity: 1, delivery: aDelivery(), card: aCardSummary() });
+    expect(onSubmit).toHaveBeenCalledWith({ delivery: aDelivery(), card: aCardSummary() });
   });
 
-  it('limits quantity between 1 and the available stock', async () => {
-    const { user } = setup();
-    const minus = screen.getByRole('button', { name: 'Disminuir cantidad' });
-    const plus = screen.getByRole('button', { name: 'Aumentar cantidad' });
-    expect(minus).toBeDisabled();
-    await user.click(plus);
-    await user.click(plus);
-    expect(screen.getByRole('status')).toHaveTextContent('3');
-    expect(plus).toBeDisabled();
-    await user.click(minus);
-    expect(screen.getByRole('status')).toHaveTextContent('2');
-  });
-
-  it('prefills saved delivery and holder name, caps quantity at stock and cancels', async () => {
-    const { user, onCancel } = setup({
-      initialQuantity: 9,
-      initialDelivery: aDelivery(),
-      initialCard: aCardSummary(),
+  it('reminds what is being bought: units, subtotal and thumbnails', () => {
+    setup({
+      lines: [
+        aCartLine({ quantity: 2 }),
+        ...['p-2', 'p-3', 'p-4', 'p-5', 'p-6'].map((productId) => aCartLine({ productId, name: productId })),
+      ],
     });
+    const preview = screen.getByRole('region', { name: 'Tu pedido' });
+    expect(preview).toHaveTextContent('7 productos');
+    expect(preview).toHaveTextContent(/Subtotal \$\s?1\.329\.300/);
+    expect(screen.getAllByRole('img', { name: /p-|Audífonos/ })).toHaveLength(4);
+    expect(preview).toHaveTextContent('+2');
+  });
+
+  it('says "1 producto" for a single unit', () => {
+    setup({ lines: [aCartLine()] });
+    expect(screen.getByRole('region', { name: 'Tu pedido' })).toHaveTextContent('1 producto');
+  });
+
+  it('prefills saved delivery and holder name and cancels', async () => {
+    const { user, onCancel } = setup({ initialDelivery: aDelivery(), initialCard: aCardSummary() });
     await user.click(screen.getByRole('button', { name: 'Usar otra tarjeta' }));
     expect(screen.getByLabelText('Nombre completo')).toHaveValue('Ana Pérez');
     expect(screen.getByLabelText('Nombre en la tarjeta')).toHaveValue('Ana Pérez');
     expect(screen.getByLabelText('Número de tarjeta')).toHaveValue('');
-    expect(screen.getByRole('status')).toHaveTextContent('3');
     await user.click(screen.getByRole('button', { name: 'Cancelar' }));
     expect(onCancel).toHaveBeenCalled();
   });
@@ -164,7 +159,7 @@ describe('PaymentDetailsForm', () => {
     const { user, onSubmit } = setup();
     await fillCard(user, '6011111111111117');
     await fillDelivery(user);
-    await user.click(screen.getByRole('button', { name: 'Continuar' }));
+    await user.click(screen.getByRole('button', { name: 'Revisar pedido' }));
     expect(screen.getByText('Solo aceptamos tarjetas VISA y MasterCard')).toBeInTheDocument();
     expect(onSubmit).not.toHaveBeenCalled();
   });

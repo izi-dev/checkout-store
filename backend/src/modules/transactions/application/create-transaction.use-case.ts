@@ -1,12 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
-import { DomainError, notFound } from '../../../shared/domain/domain-error.js';
-import { flatMap, flatMapAsync, fromNullable, ok, Result } from '../../../shared/domain/result.js';
+import { DomainError } from '../../../shared/domain/domain-error.js';
+import { flatMapAsync, ok, Result } from '../../../shared/domain/result.js';
 import type { Customer, CustomerRepository } from '../../customers/domain/customer.js';
 import { CUSTOMER_REPOSITORY } from '../../customers/domain/customer.js';
 import type { ProductRepository } from '../../products/domain/product.repository.js';
 import { PRODUCT_REPOSITORY } from '../../products/domain/product.repository.js';
-import type { FeePolicy, Quote } from '../../quotes/domain/quote.js';
+import type { FeePolicy, OrderLineRequest, Quote } from '../../quotes/domain/quote.js';
 import { calculateQuote, FEE_POLICY } from '../../quotes/domain/quote.js';
 import type { PaymentGateway } from '../domain/payment-gateway.js';
 import { PAYMENT_GATEWAY } from '../domain/payment-gateway.js';
@@ -15,8 +15,7 @@ import { isFinal, TRANSACTION_REPOSITORY } from '../domain/transaction.js';
 
 export interface CreateTransactionCommand {
   idempotencyKey: string | null;
-  productId: string;
-  quantity: number;
+  items: OrderLineRequest[];
   customer: { fullName: string; email: string; phone: string };
   delivery: { address: string; city: string; region: string };
   cardToken: string;
@@ -30,7 +29,7 @@ export const newReference = (): string =>
 
 /**
  * 1. Price the order on the server (never trust amounts from the client).
- * 2. Create the transaction in PENDING, reserving stock.
+ * 2. Create the transaction in PENDING with its lines, reserving the stock of every line.
  * 3. Charge the card through the payment gateway, with fresh acceptance tokens
  *    (the gateway accepts each one only once, so they are never taken from the client).
  * 4. Store the gateway result (final statuses release stock or assign the delivery).
@@ -40,7 +39,8 @@ export class CreateTransactionUseCase {
   constructor(
     @Inject(PRODUCT_REPOSITORY) private readonly products: ProductRepository,
     @Inject(CUSTOMER_REPOSITORY) private readonly customers: CustomerRepository,
-    @Inject(TRANSACTION_REPOSITORY) private readonly transactions: TransactionRepository,
+    @Inject(TRANSACTION_REPOSITORY)
+    private readonly transactions: TransactionRepository,
     @Inject(PAYMENT_GATEWAY) private readonly gateway: PaymentGateway,
     @Inject(FEE_POLICY) private readonly fees: FeePolicy,
   ) {}
@@ -52,11 +52,8 @@ export class CreateTransactionUseCase {
       if (existing) return ok(existing);
     }
 
-    const product = await this.products.findById(command.productId);
-    const quote = flatMap(
-      fromNullable(product, () => notFound(`Product ${command.productId} not found`)),
-      (found) => calculateQuote(found, command.quantity, this.fees),
-    );
+    const products = await this.products.findByIds([...new Set(command.items.map((item) => item.productId))]);
+    const quote = calculateQuote(products, command.items, this.fees);
 
     return flatMapAsync(quote, async (priced) => {
       const customer = await this.customers.upsertByEmail(command.customer);
@@ -69,19 +66,14 @@ export class CreateTransactionUseCase {
     return this.transactions.createPending({
       reference: newReference(),
       idempotencyKey: command.idempotencyKey,
-      productId: quote.productId,
       customerId: customer.id,
-      quantity: quote.quantity,
+      items: quote.lines,
       currency: quote.currency,
       productAmountInCents: quote.productAmountInCents,
       baseFeeInCents: quote.baseFeeInCents,
       deliveryFeeInCents: quote.deliveryFeeInCents,
       totalInCents: quote.totalInCents,
-      delivery: {
-        recipientName: customer.fullName,
-        phone: customer.phone,
-        ...command.delivery,
-      },
+      delivery: { recipientName: customer.fullName, phone: customer.phone, ...command.delivery },
     });
   }
 
@@ -106,10 +98,7 @@ export class CreateTransactionUseCase {
     // The transaction already exists: a gateway failure is a result to store, not an HTTP error.
     if (!payment.ok) {
       return ok(
-        await this.transactions.finalize(transaction.id, {
-          status: 'ERROR',
-          message: payment.error.message,
-        }),
+        await this.transactions.finalize(transaction.id, { status: 'ERROR', message: payment.error.message }),
       );
     }
 

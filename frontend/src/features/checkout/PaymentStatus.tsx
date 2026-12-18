@@ -1,12 +1,10 @@
 import { formatMoney } from '../../shared/utils/money';
 import { Backdrop } from '../../shared/ui/Backdrop';
-import type { Product } from '../products/product';
 import type { DeliveryInfo } from './deliveryValidation';
 import type { TransactionView } from './transaction/transaction';
 import './PaymentStatus.css';
 
 interface PaymentStatusProps {
-  product: Product;
   delivery: DeliveryInfo;
   transaction: TransactionView | null;
   exhausted: boolean;
@@ -24,7 +22,6 @@ const HEADLINES = {
 
 /** Step 4: final status of the transaction, then back to the product page (step 5). */
 export function PaymentStatus({
-  product,
   delivery,
   transaction,
   exhausted,
@@ -34,7 +31,7 @@ export function PaymentStatus({
   const status = transaction?.status ?? 'PENDING';
   const headline = HEADLINES[status];
   const pending = status === 'PENDING';
-  const money = (cents: number) => formatMoney(cents, transaction?.currency ?? product.currency);
+  const money = (cents: number) => formatMoney(cents, transaction?.currency ?? 'COP');
 
   const back = (
     <div className={`payment-status payment-status--${headline.tone}`} role="status" aria-live="polite">
@@ -59,12 +56,14 @@ export function PaymentStatus({
             <dt>Número de transacción</dt>
             <dd className="payment-status__reference">{transaction.reference}</dd>
           </div>
-          <div className="summary__line">
-            <dt>
-              {transaction.quantity} × {product.name}
-            </dt>
-            <dd>{money(transaction.productAmountInCents)}</dd>
-          </div>
+          {transaction.items.map((item) => (
+            <div key={item.productId} className="summary__line">
+              <dt>
+                <span className="summary__qty">{item.quantity} ×</span> {item.productName}
+              </dt>
+              <dd>{money(item.amountInCents)}</dd>
+            </div>
+          ))}
           <div className="summary__line summary__line--total">
             <dt>Total</dt>
             <dd>{money(transaction.totalInCents)}</dd>
@@ -87,7 +86,7 @@ export function PaymentStatus({
       )}
       {(!pending || exhausted) && (
         <button type="button" className="button summary__pay" onClick={onFinish}>
-          Volver a la tienda
+          {status === 'APPROVED' ? 'Seguir comprando' : 'Volver a la tienda'}
         </button>
       )}
     </div>

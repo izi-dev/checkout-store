@@ -18,7 +18,8 @@ export const toDeliveryDomain = (row: DeliveryOrmEntity): Delivery => ({
 @Injectable()
 export class TypeOrmDeliveryRepository implements DeliveryRepository {
   constructor(
-    @InjectRepository(DeliveryOrmEntity) private readonly repository: Repository<DeliveryOrmEntity>,
+    @InjectRepository(DeliveryOrmEntity)
+    private readonly repository: Repository<DeliveryOrmEntity>,
   ) {}
 
   async findById(id: string): Promise<Delivery | null> {
