@@ -427,43 +427,51 @@ main:focus {
   height: 26px;
 }
 
-/* ───────────── Skeletons ───────────── */
+/* ───────────── Skeletons ─────────────
+   Solid warm-gray blocks with a soft light sweeping across (GPU transform, not
+   background-position), delayed per card so the wave travels through the grid. */
 .skeleton {
+  position: relative;
   display: block;
-  border-radius: var(--radius-sm);
-  background: linear-gradient(100deg, var(--surface) 30%, #ebebe8 50%, var(--surface) 70%);
-  background-size: 300% 100%;
-  animation: skeleton 1.4s ease-in-out infinite;
+  overflow: hidden;
+  border-radius: 6px;
+  background: #ececea;
+}
+
+.skeleton::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.65), transparent);
+  transform: translateX(-100%);
+  animation: skeleton-sweep 1.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  animation-delay: calc(var(--i, 0) * 90ms);
+}
+
+@keyframes skeleton-sweep {
+  60%,
+  100% {
+    transform: translateX(100%);
+  }
 }
 
 .skeleton--line {
-  height: 12px;
+  height: 10px;
+  border-radius: var(--radius-pill);
 }
 
-.skeleton--short {
-  width: 35%;
-}
-
-.skeleton--medium {
-  width: 60%;
-}
-
-.skeleton--title {
-  width: 85%;
-  height: 16px;
-}
-
-.skeleton--stars {
-  width: 45%;
+.skeleton--text {
+  height: 14px;
+  border-radius: var(--radius-pill);
 }
 
 .skeleton--price {
-  width: 40%;
   height: 18px;
+  border-radius: var(--radius-pill);
 }
 
 .skeleton--button {
-  height: 44px;
+  height: 40px;
   border-radius: var(--radius-pill);
 }
 
@@ -483,13 +491,17 @@ main:focus {
   border-radius: var(--radius-lg);
 }
 
-@keyframes skeleton {
-  from {
-    background-position: 100% 0;
-  }
-  to {
-    background-position: -100% 0;
-  }
+.skeleton--short {
+  width: 30%;
+}
+
+.skeleton--medium {
+  width: 60%;
+}
+
+.skeleton--title {
+  width: 85%;
+  height: 16px;
 }
 
 /* ───────────── Motion preferences ───────────── */

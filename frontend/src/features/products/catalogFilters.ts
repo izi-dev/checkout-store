@@ -11,10 +11,10 @@ export type SortOption = (typeof SORTS)[number]['value'];
 
 /** Price ranges in pesos; the API works in cents. */
 export const PRICE_RANGES = [
-  { value: 'lt100', label: 'Hasta $100.000', min: undefined, max: 100_000 },
-  { value: '100-300', label: '$100.000 a $300.000', min: 100_000, max: 300_000 },
-  { value: '300-600', label: '$300.000 a $600.000', min: 300_000, max: 600_000 },
-  { value: 'gt600', label: 'Más de $600.000', min: 600_000, max: undefined },
+  { value: 'lt100', label: 'Hasta $100.000', short: 'Hasta 100 mil', min: undefined, max: 100_000 },
+  { value: '100-300', label: '$100.000 a $300.000', short: '100 – 300 mil', min: 100_000, max: 300_000 },
+  { value: '300-600', label: '$300.000 a $600.000', short: '300 – 600 mil', min: 300_000, max: 600_000 },
+  { value: 'gt600', label: 'Más de $600.000', short: 'Más de 600 mil', min: 600_000, max: undefined },
 ] as const;
 export type PriceRange = (typeof PRICE_RANGES)[number]['value'];
 

@@ -4,6 +4,9 @@ import { aCardSummary, aCartLine, aDelivery } from '../../../test/fixtures';
 import { TokenizationError } from './payment/cardTokenizer';
 import { PaymentDetailsForm } from './PaymentDetailsForm';
 
+// Typing a whole form with user-event is slow under a full parallel run.
+jest.setTimeout(20_000);
+
 const NOW = new Date(2026, 11, 17);
 
 const setup = (props: Partial<React.ComponentProps<typeof PaymentDetailsForm>> = {}) => {

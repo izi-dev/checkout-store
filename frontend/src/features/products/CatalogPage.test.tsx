@@ -1,6 +1,8 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { aProduct, aProductPage, someCategories } from '../../../test/fixtures';
+import { liveObservers, scrollIntoView } from '../../../test/intersectionObserver';
+import { PRELOAD_MARGIN } from '../../shared/hooks/useInfiniteScroll';
 import { renderWithStore } from '../../../test/renderWithStore';
 import { createQueryClient } from '../../app/queryClient';
 import { CatalogPage } from './CatalogPage';
@@ -14,6 +16,10 @@ const last = aProduct({ id: 'p-4', name: 'Hub Link', stock: 1 });
 
 const searchMock = () => jest.spyOn(productsApi, 'search');
 const lastFilters = () => (productsApi.search as jest.Mock).mock.lastCall[0];
+
+/** Observers that load the next page (the toolbar has its own, for the pinned shadow). */
+const pageLoaders = () =>
+  liveObservers().filter((observer) => observer.options?.rootMargin === PRELOAD_MARGIN);
 
 describe('CatalogPage', () => {
   beforeEach(() => {
@@ -79,7 +85,8 @@ describe('CatalogPage', () => {
     const audio = await screen.findByRole('button', { name: /^Audio/ });
     await user.click(audio);
     expect(audio).toHaveAttribute('aria-pressed', 'true');
-    await user.selectOptions(screen.getByLabelText('Rango de precio'), '100-300');
+    await user.click(screen.getByRole('button', { name: '$100.000 a $300.000' }));
+    expect(screen.getByRole('list', { name: 'Filtros activos' })).toHaveTextContent('$100.000 a $300.000');
     await user.selectOptions(screen.getByLabelText('Ordenar por'), 'price_asc');
     await user.click(screen.getByRole('switch', { name: 'Solo disponibles' }));
     await waitFor(() =>
@@ -95,6 +102,10 @@ describe('CatalogPage', () => {
 
     await user.click(audio); // second click removes the category
     expect(audio).toHaveAttribute('aria-pressed', 'false');
+    // Each active filter is a tag that removes just that filter.
+    await user.click(screen.getByRole('button', { name: 'Quitar filtro: Disponibles' }));
+    expect(lastFilters()).toMatchObject({ inStock: false, price: '100-300' });
+    await user.click(screen.getByRole('switch', { name: 'Solo disponibles' }));
     await user.click(screen.getByRole('button', { name: 'Limpiar filtros (2)' }));
     expect(window.location.search).toBe('');
     expect(screen.getByRole('button', { name: 'Todo' })).toHaveAttribute('aria-pressed', 'true');
@@ -153,19 +164,52 @@ describe('CatalogPage', () => {
     expect(await screen.findByRole('heading', { name: 'Audífonos Pulse' })).toBeInTheDocument();
   });
 
-  it('loads more products page by page', async () => {
+  it('loads the next page by itself when the end of the list scrolls into view', async () => {
     searchMock()
       .mockResolvedValueOnce(aProductPage([pulse], { total: 2, totalPages: 2, pageSize: 1 }))
       .mockResolvedValueOnce(aProductPage([fit], { total: 2, totalPages: 2, pageSize: 1, page: 2 }));
     renderWithStore(<CatalogPage />);
     await screen.findByRole('heading', { name: 'Audífonos Pulse' });
     expect(screen.getByRole('status')).toHaveTextContent('Mostrando 1 de 2 productos');
+    expect(screen.queryByRole('button', { name: /Ver más/ })).not.toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole('button', { name: 'Ver más productos' }));
+    // Leaving the viewport does nothing; entering it (800px early) loads page 2.
+    expect(pageLoaders()).toHaveLength(1);
+    scrollIntoView(false);
+    expect(productsApi.search).toHaveBeenCalledTimes(1);
+
+    scrollIntoView();
     expect(await screen.findByRole('heading', { name: 'Audífonos Fit' })).toBeInTheDocument();
     expect((productsApi.search as jest.Mock).mock.calls[1][1]).toBe(2);
     expect(screen.getByRole('status')).toHaveTextContent('Mostrando 2 de 2 productos');
-    expect(screen.queryByRole('button', { name: 'Ver más productos' })).not.toBeInTheDocument();
+    expect(screen.getByText('Viste los 2 productos')).toBeInTheDocument();
+    expect(pageLoaders()).toHaveLength(0);
+  });
+
+  it('shows a shadow on the toolbar once it is pinned under the header', async () => {
+    searchMock().mockResolvedValue(aProductPage([pulse]));
+    const { container } = renderWithStore(<CatalogPage />);
+    await screen.findByRole('heading', { name: 'Audífonos Pulse' });
+    const toolbar = container.querySelector('.toolbar')!;
+    scrollIntoView(false);
+    expect(toolbar).toHaveClass('is-stuck');
+    scrollIntoView(true);
+    expect(toolbar).not.toHaveClass('is-stuck');
+  });
+
+  it('offers a retry when the next page fails', async () => {
+    searchMock()
+      .mockResolvedValueOnce(aProductPage([pulse], { total: 2, totalPages: 2, pageSize: 1 }))
+      .mockRejectedValueOnce(new Error('down'))
+      .mockResolvedValueOnce(aProductPage([fit], { total: 2, totalPages: 2, pageSize: 1, page: 2 }));
+    renderWithStore(<CatalogPage />);
+    await screen.findByRole('heading', { name: 'Audífonos Pulse' });
+    scrollIntoView();
+    expect(await screen.findByRole('alert')).toHaveTextContent('No pudimos cargar más productos.');
+    // No retry loop while the error is shown.
+    expect(pageLoaders()).toHaveLength(0);
+    await userEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
+    expect(await screen.findByRole('heading', { name: 'Audífonos Fit' })).toBeInTheDocument();
   });
 
   it('adds a product to the cart with visible feedback', async () => {

@@ -4,14 +4,18 @@
   background: var(--surface);
 }
 
-/* Shimmer while the photo downloads. */
+/* While the photo downloads: the same light sweep as the skeletons. */
+.product-image--loading {
+  background: #ececea;
+}
+
 .product-image--loading::before {
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(100deg, transparent 20%, rgb(255 255 255 / 0.6) 50%, transparent 80%);
-  background-size: 200% 100%;
-  animation: shimmer 1.3s ease-in-out infinite;
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.65), transparent);
+  transform: translateX(-100%);
+  animation: skeleton-sweep 1.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
 
 .product-image img {
@@ -45,15 +49,6 @@
   place-items: center;
   color: var(--muted);
   font-size: 0.8125rem;
-}
-
-@keyframes shimmer {
-  from {
-    background-position: 200% 0;
-  }
-  to {
-    background-position: -200% 0;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
