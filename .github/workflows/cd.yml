@@ -60,10 +60,20 @@ jobs:
     runs-on: ubuntu-latest
     environment: production
     steps:
-      - name: Trigger API redeploy
-        run: curl -fsS -X POST "${{ secrets.DOKPLOY_API_WEBHOOK }}"
-      - name: Trigger web redeploy
-        run: curl -fsS -X POST "${{ secrets.DOKPLOY_WEB_WEBHOOK }}"
+      # Dokploy only deploys when the payload names the configured branch; any other answer
+      # ("Branch Not Match", a redirect...) fails the job instead of passing silently.
+      - name: Trigger API and web redeploy
+        env:
+          API_WEBHOOK: ${{ secrets.DOKPLOY_API_WEBHOOK }}
+          WEB_WEBHOOK: ${{ secrets.DOKPLOY_WEB_WEBHOOK }}
+        run: |
+          for hook in "$API_WEBHOOK" "$WEB_WEBHOOK"; do
+            body=$(curl -sS -X POST "$hook" \
+              -H 'Content-Type: application/json' -H 'X-GitHub-Event: push' \
+              -d "{\"ref\":\"${GITHUB_REF}\",\"after\":\"${GITHUB_SHA}\"}")
+            echo "$body"
+            echo "$body" | grep -q 'deployed successfully' || exit 1
+          done
 
       - name: Smoke test
         if: ${{ vars.PUBLIC_API_URL != '' }}
